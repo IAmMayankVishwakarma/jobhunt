@@ -1,6 +1,7 @@
 
 from config import MINIMUM_MATCH_SCORE
 from database.db import initialize_database, save_job
+from logging_config import configure_logging
 from sources.youth4work import fetch_jobs
 from engine.job_matcher import (
     calculate_match_score,
@@ -10,6 +11,7 @@ from engine.job_matcher import (
 
 def main():
 
+    configure_logging()
     initialize_database()
 
     print("\n================================")

@@ -10,13 +10,15 @@
 
 Task 01 verification (2026-12-26): 20 matcher unit tests passed; database backup and score recalculation completed.
 
-## P1 — Job Search Reliability
+## P1 - Job Search Reliability
 
-- [ ] Add API retry and exponential backoff.
-- [ ] Improve API error logging.
+- [x] Add API retry and exponential backoff.
+- [x] Improve API error logging.
 - [ ] Prevent duplicate jobs across sources.
 - [ ] Normalize locations consistently.
 - [ ] Improve experience filtering.
+
+Task 02 verification (2026-12-26): 23 new mocked tests passed; full suite 43 tests passed; no live API calls and no database changes were made.
 
 ## P2 — Dashboard
 

@@ -1,6 +1,12 @@
+import logging
+import time
 
 import requests
-import time
+
+from logging_config import configure_logging
+from sources.http_client import request_json
+
+logger = logging.getLogger(__name__)
 
 API_URL = "https://mcp.youth4work.com/api/v1/public/tools"
 
@@ -27,18 +33,32 @@ MAX_PAGES = 3
 # Youth4work public API limit: 60 requests per minute.
 REQUEST_DELAY = 1.05
 
+# Retry policy for this API. Retry delays never go below REQUEST_DELAY
+# so retries also respect the 60 requests/minute limit.
+MAX_HTTP_ATTEMPTS = 3
+MAX_RETRY_BACKOFF = 10.0
+
 
 def api_post(session, endpoint, payload):
-    response = session.post(
-        f"{API_URL}/{endpoint}",
-        json=payload,
-        timeout=TIMEOUT
-    )
+    url = f"{API_URL}/{endpoint}"
 
-    time.sleep(REQUEST_DELAY)
-    response.raise_for_status()
-
-    return response.json()
+    try:
+        return request_json(
+            "POST",
+            url,
+            session=session,
+            json=payload,
+            timeout=TIMEOUT,
+            max_attempts=MAX_HTTP_ATTEMPTS,
+            backoff_base=REQUEST_DELAY,
+            max_backoff=MAX_RETRY_BACKOFF,
+            min_retry_delay=REQUEST_DELAY,
+            expected_type=dict,
+        )
+    finally:
+        # Keep the existing rate limit spacing after every request,
+        # including failed requests and final retry attempts.
+        time.sleep(REQUEST_DELAY)
 
 
 def normalize_city(city):
@@ -61,6 +81,14 @@ def fetch_job_details(session, job_id):
 
 
 def fetch_jobs():
+    configure_logging()
+
+    logger.info(
+        "[Youth4work] Fetch started | cities=%d | queries=%d",
+        len(CITIES),
+        len(QUERIES),
+    )
+
     collected = {}
     search_errors = 0
     detail_errors = 0
@@ -86,7 +114,20 @@ def fetch_jobs():
                             }
                         )
 
-                        jobs = data.get("results", [])
+                        if "results" not in data:
+                            logger.warning(
+                                "[Youth4work] Missing 'results' field | "
+                                "city=%s | query=%s | page=%s",
+                                city, query, page,
+                            )
+                            jobs = []
+                        else:
+                            jobs = data.get("results")
+                            if not isinstance(jobs, list):
+                                raise ValueError(
+                                    "Unexpected 'results' type: "
+                                    f"{type(jobs).__name__}"
+                                )
 
                         print(
                             f"[Youth4work] {city} | {query} "
@@ -94,6 +135,14 @@ def fetch_jobs():
                         )
 
                         for job in jobs:
+                            if not isinstance(job, dict):
+                                logger.warning(
+                                    "[Youth4work] Skipping malformed job "
+                                    "entry | city=%s | query=%s | page=%s",
+                                    city, query, page,
+                                )
+                                continue
+
                             job_id = str(job.get("id") or "").strip()
 
                             if not job_id:
@@ -195,9 +244,10 @@ def fetch_jobs():
                                 TypeError
                             ) as error:
                                 detail_errors += 1
-                                print(
-                                    f"[Youth4work] Detail error "
-                                    f"{job_id}: {error}"
+                                logger.error(
+                                    "[Youth4work] Detail failure | "
+                                    "job_id=%s: %s",
+                                    job_id, error,
                                 )
 
                     except (
@@ -206,9 +256,10 @@ def fetch_jobs():
                         TypeError
                     ) as error:
                         search_errors += 1
-                        print(
-                            f"[Youth4work] Search error "
-                            f"{city} | {query} | Page {page}: {error}"
+                        logger.error(
+                            "[Youth4work] Search failure | city=%s | "
+                            "query=%s | page=%s: %s",
+                            city, query, page, error,
                         )
                         break
 
@@ -228,5 +279,11 @@ def fetch_jobs():
     print(f"Search errors: {search_errors}")
     print(f"Detail errors: {detail_errors}")
     print("================================\n")
+
+    logger.info(
+        "[Youth4work] Fetch completed | unique_jobs=%d | "
+        "search_errors=%d | detail_errors=%d | location_mismatches=%d",
+        len(results), search_errors, detail_errors, rejected_locations,
+    )
 
     return results
