@@ -130,6 +130,20 @@ def request_with_retries(
             retry_after = parse_retry_after(headers.get("Retry-After"))
 
             if retry_after is not None:
+                if retry_after > max_backoff:
+                    logger.error(
+                        "HTTP %s %s returned status %s with Retry-After %.2fs, "
+                        "which exceeds max_backoff %.2fs; retry deferred and "
+                        "request aborted instead of retrying early",
+                        method_upper, url, status, retry_after, max_backoff,
+                    )
+                    raise requests.HTTPError(
+                        f"HTTP {status} Retry-After of {retry_after:.2f}s "
+                        f"exceeds configured max_backoff of {max_backoff:.2f}s; "
+                        f"retry deferred for {method_upper} {url}",
+                        response=response,
+                    )
+
                 delay = max(retry_after, min_retry_delay)
                 retry_source = "Retry-After"
             else:

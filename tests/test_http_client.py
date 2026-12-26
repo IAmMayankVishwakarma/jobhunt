@@ -230,9 +230,9 @@ class HttpClientTests(unittest.TestCase):
         self.assertEqual(data, {"ok": True})
         sleep.assert_called_once_with(4.0)
 
-    def test_retry_after_is_bounded_by_max_backoff(self):
+    def test_retry_after_below_max_backoff_is_respected(self):
         session = FakeSession(
-            FakeResponse(503, headers={"Retry-After": "120"}),
+            FakeResponse(429, headers={"Retry-After": "4"}),
             FakeResponse(200, {"ok": True}),
         )
         sleep = Mock()
@@ -243,11 +243,135 @@ class HttpClientTests(unittest.TestCase):
             session=session,
             sleep=sleep,
             max_attempts=3,
-            max_backoff=5.0,
+            max_backoff=10.0,
         )
 
         self.assertEqual(data, {"ok": True})
-        sleep.assert_called_once_with(5.0)
+        self.assertEqual(len(session.calls), 2)
+        sleep.assert_called_once_with(4.0)
+
+    def test_retry_after_equal_to_max_backoff_is_respected(self):
+        session = FakeSession(
+            FakeResponse(429, headers={"Retry-After": "10"}),
+            FakeResponse(200, {"ok": True}),
+        )
+        sleep = Mock()
+
+        data = request_json(
+            "GET",
+            "https://example.test/jobs",
+            session=session,
+            sleep=sleep,
+            max_attempts=3,
+            max_backoff=10.0,
+        )
+
+        self.assertEqual(data, {"ok": True})
+        self.assertEqual(len(session.calls), 2)
+        sleep.assert_called_once_with(10.0)
+
+    def test_retry_after_above_max_backoff_defers_retry(self):
+        session = FakeSession(
+            FakeResponse(429, headers={"Retry-After": "120"}),
+            FakeResponse(200, {"ok": True}),
+        )
+        sleep = Mock()
+
+        with self.assertLogs("sources.http_client", level="ERROR") as logs:
+            with self.assertRaises(requests.HTTPError) as raised:
+                request_json(
+                    "GET",
+                    "https://example.test/jobs",
+                    session=session,
+                    sleep=sleep,
+                    max_attempts=3,
+                    max_backoff=10.0,
+                )
+
+        # Must not retry early (or at all) when the server requested a delay
+        # larger than the configured limit.
+        self.assertEqual(len(session.calls), 1)
+        sleep.assert_not_called()
+
+        message = str(raised.exception)
+        self.assertIn("Retry-After", message)
+        self.assertIn("exceeds", message)
+        self.assertIn("max_backoff", message)
+
+        output = "\n".join(logs.output)
+        self.assertIn("retry deferred", output)
+        self.assertIn("exceeds max_backoff", output)
+        self.assertIn("120.00", output)
+
+    def test_retry_after_above_max_backoff_for_503_defers_retry(self):
+        session = FakeSession(
+            FakeResponse(503, headers={"Retry-After": "11"}),
+            FakeResponse(200, {"ok": True}),
+        )
+        sleep = Mock()
+
+        with self.assertLogs("sources.http_client", level="ERROR"):
+            with self.assertRaises(requests.HTTPError):
+                request_json(
+                    "GET",
+                    "https://example.test/jobs",
+                    session=session,
+                    sleep=sleep,
+                    max_attempts=3,
+                    max_backoff=10.0,
+                )
+
+        self.assertEqual(len(session.calls), 1)
+        sleep.assert_not_called()
+
+    def test_retry_after_http_date_above_max_backoff_defers_retry(self):
+        session = FakeSession(
+            FakeResponse(
+                503,
+                headers={"Retry-After": "Wed, 21 Oct 2099 07:28:00 GMT"},
+            ),
+            FakeResponse(200, {"ok": True}),
+        )
+        sleep = Mock()
+
+        with self.assertLogs("sources.http_client", level="ERROR") as logs:
+            with self.assertRaises(requests.HTTPError):
+                request_json(
+                    "GET",
+                    "https://example.test/jobs",
+                    session=session,
+                    sleep=sleep,
+                    max_attempts=3,
+                    max_backoff=10.0,
+                )
+
+        self.assertEqual(len(session.calls), 1)
+        sleep.assert_not_called()
+        self.assertIn(
+            "retry deferred", "\n".join(logs.output)
+        )
+
+    def test_exponential_backoff_remains_bounded_without_retry_after(self):
+        session = FakeSession(
+            FakeResponse(503),
+            FakeResponse(503),
+            FakeResponse(200, {"ok": True}),
+        )
+        sleep = Mock()
+
+        data = request_json(
+            "GET",
+            "https://example.test/jobs",
+            session=session,
+            sleep=sleep,
+            max_attempts=3,
+            backoff_base=8.0,
+            max_backoff=10.0,
+        )
+
+        self.assertEqual(data, {"ok": True})
+        self.assertEqual(len(session.calls), 3)
+        self.assertEqual(sleep.call_args_list, [call(8.0), call(10.0)])
 
     def test_retry_after_parser_handles_seconds_and_invalid_values(self):
         self.assertEqual(parse_retry_after("2"), 2.0)
@@ -255,6 +379,12 @@ class HttpClientTests(unittest.TestCase):
         self.assertIsNone(parse_retry_after(None))
         self.assertIsNone(parse_retry_after(""))
         self.assertIsNone(parse_retry_after("not-a-date"))
+        self.assertGreater(
+            parse_retry_after("Wed, 21 Oct 2099 07:28:00 GMT"), 10.0
+        )
+        self.assertEqual(
+            parse_retry_after("Wed, 21 Oct 2015 07:28:00 GMT"), 0.0
+        )
 
     def test_invalid_json_raises_and_logs(self):
         session = FakeSession(

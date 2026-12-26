@@ -1,9 +1,50 @@
 # CHANGELOG
 
+## 2026-12-26 - Task 02.1: Retry-After Policy Correction and Controlled Live Smoke Test
+
+Added:
+- `scripts/live_source_smoke_test.py`: controlled read-only live smoke test. Does not call `app.py`, does not import or write SQLite, and does not run `cleanup_jobs.py`. Youth4work is limited to Nagpur / Laravel / page 1 / at most 2 details; Remotive is limited to search term PHP. Reports HTTP success, response structure validity, jobs, titles, location values and captured retry/error logs.
+- Added 8 tests and removed 1 obsolete clamping test (net +7 tests, suite 43 -> 50): HTTP client 15 -> 20 tests; source reliability 7 -> 9 tests.
+
+Changed:
+- `sources/http_client.py`: Retry-After within `max_backoff` is respected. Retry-After above `max_backoff` no longer gets clamped and retried early; the helper logs an ERROR that the retry is deferred because the requested delay exceeds the configured limit and raises `requests.HTTPError` with the response attached. Callers catch `requests.RequestException` and continue safely. Bounded exponential backoff for ordinary network failures is unchanged.
+- `tests/test_http_client.py`: replaced the old clamping test with below/equal/above `max_backoff` tests (429 and 503), HTTP-date above `max_backoff`, bounded exponential backoff without Retry-After, and HTTP-date parser cases.
+- `tests/test_sources.py`: added Youth4work and Remotive tests confirming a Retry-After beyond the limit is not retried early and the source continues with the next query/term.
+- `docs/SESSION_HANDOFF.md`: corrected stale Git information to branch `main`, latest commit `20bd097` matching remote `origin/main` (verified with `git ls-remote`), and documented Task 02.1 changes.
+
+Fixed:
+- Clients no longer retry earlier than a server-requested Retry-After when that delay exceeds `max_backoff`.
+
+Files Created:
+- `scripts/live_source_smoke_test.py`
+
+Files Modified:
+- `sources/http_client.py`
+- `tests/test_http_client.py`
+- `tests/test_sources.py`
+- `docs/PROJECT_STATUS.md`
+- `docs/TASKS.md`
+- `docs/TESTING.md`
+- `docs/CHANGELOG.md`
+- `docs/SESSION_HANDOFF.md`
+
+Tests Executed:
+- Mocked: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v` -> `Ran 50 tests in 0.084s` - `OK` (exit code 0).
+- Compile: `.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py sources\http_client.py sources\youth4work.py sources\remotive.py scripts\live_source_smoke_test.py tests\test_http_client.py tests\test_sources.py tests\test_logging_config.py tests\test_job_matcher.py` -> exit code 0.
+- Live smoke (actual network calls, read-only): `.\venv\Scripts\python.exe scripts\live_source_smoke_test.py` -> exit code 0, both sources PASS.
+  - Youth4work Nagpur / Laravel / page 1: HTTP success, valid structure, 0 jobs, 0 detail requests, no retries/errors observed.
+  - Remotive PHP: HTTP success, valid structure, 12 jobs; locations Worldwide 6, USA 3, three mixed non-India regions; 0 India mentions; no retries/errors observed.
+- Database read-only check before and after live smoke: 6 rows, same SHA-256 `1dcfea3b...`, scores unchanged; no database modifications.
+
+Known Remaining Issues:
+- Youth4work detail path was not exercised live because the scoped search returned 0 jobs; covered by mocked tests only.
+- Remotive PHP results include many non-PHP titles and 6 "Worldwide" locations; actual India eligibility and existing `location_eligible` handling of "Worldwide" need review.
+- Dashboard not implemented/verified; Remotive not wired into `app.py`; Greenhouse and Lever planned; duplicate prevention, location normalization and experience filtering still open.
+
 ## 2026-12-26 - Task 02: API Reliability and Error Logging
 
 Added:
-- `sources/http_client.py`: reusable HTTP helper with configurable max attempts, bounded exponential backoff, Retry-After handling, retry of 429/500/502/503/504 and connection/timeout errors, permanent client-error pass-through, JSON parsing and response type validation.
+- `sources/http_client.py`: reusable HTTP helper with configurable max attempts, bounded exponential backoff, Retry-After handling (initial policy clamped Retry-After to `max_backoff`; corrected in Task 02.1), retry of 429/500/502/503/504 and connection/timeout errors, permanent client-error pass-through, JSON parsing and response type validation.
 - `logging_config.py`: centralized console + rotating file logging at `logs/jobhunt.log`, auto-created log directory, 1 MB max size with 3 backups.
 - Tests: `tests/test_http_client.py` (15 tests), `tests/test_sources.py` (7 tests), `tests/test_logging_config.py` (1 test).
 
@@ -44,7 +85,7 @@ Known Remaining Issues:
 - Dashboard not implemented/verified.
 - Remotive source not wired into `app.py`.
 - Greenhouse and Lever integrations are planned.
-- Large Retry-After values are capped by max_backoff (bounded retry delays).
+- Large Retry-After values were clamped to max_backoff (corrected in Task 02.1: now deferred and aborted with HTTPError).
 
 ## 2026-12-26 - Task 01: Matching Engine Stabilization
 

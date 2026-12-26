@@ -260,6 +260,50 @@ class Youth4workReliabilityTests(unittest.TestCase):
         self.assertIn("Unexpected 'results' type", output)
         self.assertIn("Missing 'results' field", output)
 
+    def test_retry_after_above_limit_is_not_retried_early(self):
+        session = FakeSession(
+            FakeResponse(429, headers={"Retry-After": "120"}),
+            FakeResponse(200, json_data={"results": [], "hasMore": False}),
+        )
+
+        with patch.multiple(
+            youth4work,
+            CITIES=["Nagpur"],
+            QUERIES=["PHP", "Laravel"],
+            MAX_PAGES=1,
+        ), patch(
+            "sources.youth4work.requests.Session", return_value=session
+        ):
+            with self.assertLogs(level="WARNING") as logs:
+                results = youth4work.fetch_jobs()
+
+        self.assertEqual(results, [])
+        # One attempt for PHP (deferred, no retry) and one for Laravel.
+        self.assertEqual(len(session.calls), 2)
+        self.assertEqual(
+            session.calls[0]["kwargs"]["json"],
+            {
+                "query": "PHP",
+                "city": "Nagpur",
+                "type": "full-time",
+                "page": 1,
+            },
+        )
+        self.assertEqual(
+            session.calls[1]["kwargs"]["json"]["query"], "Laravel"
+        )
+
+        # Only the per-request rate-limit spacing; no early retry sleep.
+        self.assertEqual(
+            self.sleep.call_args_list,
+            [call(youth4work.REQUEST_DELAY), call(youth4work.REQUEST_DELAY)],
+        )
+
+        output = "\n".join(logs.output)
+        self.assertIn("retry deferred", output)
+        self.assertIn("Search failure", output)
+        self.assertIn("query=PHP", output)
+
 
 class RemotiveReliabilityTests(unittest.TestCase):
 
@@ -347,6 +391,38 @@ class RemotiveReliabilityTests(unittest.TestCase):
         self.assertIn("Search failure", output)
         self.assertIn("Missing 'jobs' field", output)
         self.assertIn("Unexpected 'jobs' structure", output)
+
+    def test_retry_after_beyond_limit_does_not_retry_early_and_continues(self):
+        responses = [
+            FakeResponse(429, headers={"Retry-After": "120"}),
+            FakeResponse(200, json_data={"jobs": [self._valid_job()]}),
+        ]
+
+        with patch.object(
+            remotive, "SEARCH_TERMS", ["PHP", "Laravel"]
+        ), patch(
+            "sources.remotive.requests.get", side_effect=responses
+        ) as get_mock:
+            with self.assertLogs(level="WARNING") as logs:
+                results = remotive.fetch_jobs()
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["id"], 501)
+
+        # The deferred 429 is not retried; the next search term proceeds.
+        self.assertEqual(get_mock.call_count, 2)
+        self.assertEqual(
+            get_mock.call_args_list[0].kwargs["params"], {"search": "PHP"}
+        )
+        self.assertEqual(
+            get_mock.call_args_list[1].kwargs["params"], {"search": "Laravel"}
+        )
+        self.sleep.assert_not_called()
+
+        output = "\n".join(logs.output)
+        self.assertIn("retry deferred", output)
+        self.assertIn("Search failure", output)
+        self.assertIn("PHP", output)
 
     def test_location_eligibility_and_scoring_logic_unchanged(self):
         self.assertTrue(

@@ -16,9 +16,12 @@ Task 01 verification (2026-12-26): 20 matcher unit tests passed; database backup
 - [x] Improve API error logging.
 - [ ] Prevent duplicate jobs across sources.
 - [ ] Normalize locations consistently.
+- [ ] Review Remotive "Worldwide" listings for actual India eligibility.
 - [ ] Improve experience filtering.
 
 Task 02 verification (2026-12-26): 23 new mocked tests passed; full suite 43 tests passed; no live API calls and no database changes were made.
+
+Task 02.1 verification (2026-12-26): Retry-After policy corrected (values above `max_backoff` now defer the retry and raise `HTTPError` instead of retrying early); full mocked suite 50 tests passed (net +7 vs Task 02); one controlled live smoke test executed (exit code 0) with no database changes. Live observations: Youth4work Nagpur/Laravel/page 1 returned HTTP success with valid structure and 0 jobs (no live detail calls); Remotive PHP returned HTTP success with valid structure and 12 jobs, including 6 "Worldwide" locations whose India eligibility is not established. No scoring, threshold, endpoint or schema changes.
 
 ## P2 — Dashboard
 
