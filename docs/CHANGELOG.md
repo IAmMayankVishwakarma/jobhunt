@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 2026-12-26 - Task 03 Documentation Synchronization
+
+Changed:
+- `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md`: documentation-only synchronization after Task 03 was committed and pushed in `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183` ("task completed") on `main`, matching `origin/main`.
+- Corrected outdated statements describing Task 03 as uncommitted and replaced old latest-commit references with `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`.
+- Synchronized current objective and recorded the next roadmap: Task 04 company careers pages and ATS integrations (Greenhouse, Lever, Ashby); Task 05 Indeed, Naukri and Hirect integration feasibility and supported connectors; Task 06 dashboard; Task 07 resume/profile and application tracking; Task 08 assisted application automation with user approval before final submission.
+- Recorded known issue: Task 03 live dry-run fetched 25 jobs but accepted 0; actual job relevance and source coverage need further investigation.
+- Preserved actual Task 03 test results (81 mocked tests, `Ran 81 tests in 0.682s`, `OK`) and live dry-run observations; no additional tests or live verification were run or claimed.
+
+Unchanged:
+- No Python code, test files, database files, `cleanup_jobs.py`, or runtime data changed/executed. No commit or push performed for this documentation synchronization.
+
+Documentation sync verification:
+- Branch `main`; latest local commit and `origin/main` both `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`; tracking count `0 0`; working tree clean before documentation edits, only the five documentation files modified afterward.
+
 ## 2026-12-26 - Task 03: Unified Job Ingestion Pipeline
 
 Added:
@@ -49,12 +64,12 @@ Tests Executed:
 - Compile: `.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py database\db.py engine\job_matcher.py engine\location_eligibility.py engine\job_normalization.py engine\deduplication.py engine\pipeline.py sources\http_client.py sources\youth4work.py sources\remotive.py tests\test_http_client.py tests\test_sources.py tests\test_logging_config.py tests\test_job_matcher.py tests\test_location_eligibility.py tests\test_job_normalization.py tests\test_deduplication.py tests\test_database.py tests\test_pipeline.py tests\test_app.py` -> exit code 0.
 - Live read-only dry-run: `.\venv\Scripts\python.exe app.py --dry-run` -> exit code 0. Fetched Youth4work 14 + Remotive 11 = 25 normalized; location rejected 11 (7 ambiguous for review); low-match rejected 14; duplicate 0; accepted 0; new saved 0; existing updated 0; would insert/update 0/0; source errors none; database writes none.
 - Database read-only check before/after live dry-run: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4` unchanged; 6 rows, all score/category/status unchanged.
-- Git verification: branch `main`, latest commit `7c670263973d459fda275ef31c656eba34655420` ("task 2.1 worked"), matching `origin/main`; Task 03 changes uncommitted; no commit/push.
+- Git verification after Task 03 delivery: branch `main`, latest commit `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183` ("task completed", 2026-12-26T15:59:46+05:30), matching `origin/main` (`0 0`); Task 03 committed and pushed. The earlier uncommitted-state note was superseded by the documentation synchronization entry above.
 
 Known Remaining Issues:
-- Live dry-run accepted 0 jobs (Youth4work 14 low-match; Remotive 11 location-rejected), so live insert/update/duplicate persistence paths were not exercised; covered by mocked/temp-SQLite tests only.
+- **Known issue:** live dry-run fetched 25 jobs (Youth4work 14 + Remotive 11) but accepted 0 (Youth4work 14 low-match; Remotive 11 location-rejected). Actual job relevance and source coverage need further investigation. Live insert/update/duplicate persistence paths were not exercised; covered by mocked/temp-SQLite tests only.
 - Normal live save run against real SQLite not executed; `cleanup_jobs.py` not run; dashboard not verified.
-- Experience filtering remains open; Greenhouse/Lever and auto-apply planned/not implemented.
+- Experience filtering remains open; roadmap Task 04 careers pages/ATS (Greenhouse, Lever, Ashby), Task 05 Indeed/Naukri/Hirect feasibility and connectors, Task 06 dashboard, Task 07 resume/profile and application tracking, Task 08 assisted application automation (user approval before final submission) not implemented.
 - Existing 6 DB jobs remain all score 0 / Not Relevant / discovered.
 
 ## 2026-12-26 - Task 02.1: Retry-After Policy Correction and Controlled Live Smoke Test

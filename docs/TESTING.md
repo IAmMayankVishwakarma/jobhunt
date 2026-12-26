@@ -6,6 +6,10 @@ Python: 3.15.3
 Virtual Environment: venv (`D:\PROJECT\jobhunt\venv`)  
 Installed relevant packages: requests 2.34.2, beautifulsoup4 4.15.0
 
+## Documentation Synchronization Note (2026-12-26)
+
+Task 03 is committed and pushed at `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183` ("task completed") on `main`, matching `origin/main`. This documentation-only synchronization did not modify Python code or database files, did not run `cleanup_jobs.py`, did not run normal live save mode, and did not re-run tests or live checks. The actual Task 03 test results and live dry-run observations below are preserved unchanged. Known issue: Task 03 live dry-run fetched 25 jobs but accepted 0; actual job relevance and source coverage need further investigation. Next roadmap: Task 04 careers pages/ATS (Greenhouse, Lever, Ashby); Task 05 Indeed/Naukri/Hirect feasibility and connectors; Task 06 dashboard; Task 07 resume/profile and application tracking; Task 08 assisted application automation with user approval before final submission.
+
 ## Test Results (latest: Task 03, 2026-12-26)
 
 | Test | Result | Notes |
@@ -125,4 +129,4 @@ Task 01 (historical): 20 matcher regression tests passed; backup created at `dat
 - `cleanup_jobs.py`.
 - Automated tests with live network calls (none; tests mocked).
 - Live acceptance of any job (dry-run accepted 0), so live duplicate/update paths not exercised.
-- Dashboard verification; Greenhouse/Lever integration; auto-apply; experience filtering implementation.
+- Dashboard verification; Greenhouse/Lever/Ashby and other Task 04-08 roadmap items; auto-apply; experience filtering implementation.
