@@ -3,41 +3,40 @@
 Last Updated: 2026-12-26
 
 ## Current Objective
-Task 02.1: API reliability review corrections and controlled live smoke test.  
-Status: Implementation, mocked tests, controlled live smoke test and documentation completed. Awaiting Product Manager approval before any Task 03 work.
+Task 03: Unified Job Ingestion Pipeline.  
+Status: Implementation, mocked tests, controlled live dry-run and documentation completed. Changes are uncommitted. Awaiting Product Manager review/approval; do not commit or push.
 
-## Git Status (verified locally on 2026-12-26 before Task 02.1 edits)
+## Git Status (actual, verified on 2026-12-26)
 Branch: `main`  
-Latest commit: `20bd09738210cd1ee7a7eb4b05f2d7ba789679c9` (`20bd097`, "task 2 worked by senior python developer", authored `2026-12-26T14:39:19+05:30`)  
-Remote verification: `git ls-remote origin refs/heads/main` returned the same commit `20bd09738210cd1ee7a7eb4b05f2d7ba789679c9`, so remote `origin/main` matches local HEAD.  
+Latest commit: `7c670263973d459fda275ef31c656eba34655420` (`7c67026`, "task 2.1 worked", authored `2026-12-26T15:11:19+05:30`)  
+Remote verification: `git ls-remote origin refs/heads/main` returned `7c670263973d459fda275ef31c656eba34655420 refs/heads/main`, so the latest commit is pushed and matches `origin/main`.  
 Tracking: `git rev-list --left-right --count origin/main...HEAD` returned `0 0`.  
-Working tree before Task 02.1 edits: clean.  
-Task 02.1 working tree: uncommitted changes only (listed below). No commit and no push were performed in Task 02.1.
+Working tree at start of Task 03: clean.  
+Task 03 working tree: uncommitted changes only (listed below). No commit and no push were performed in Task 03.
 
-## Task 02 Completion Details (committed in 20bd097)
-- Added `sources/http_client.py`: configurable max attempts (default 3), bounded exponential backoff (base 1.0s, max 10.0s), retries for HTTP 429/500/502/503/504, connection errors and timeouts; no retry for permanent client errors such as 400/401/403/404; JSON parsing and optional expected response type validation.
-- Added `logging_config.py`: console + rotating file logging (`logs/jobhunt.log`, 1 MB x 3 backups), auto-created log directory; `app.py` calls `configure_logging()` at startup.
-- Updated `sources/youth4work.py`: uses shared helper with `MAX_HTTP_ATTEMPTS = 3`; preserves endpoint, payload structure, cities, queries, pagination, exact-city validation, normalization and at least `REQUEST_DELAY` (1.05s) spacing; search/detail failures are isolated and logged.
-- Updated `sources/remotive.py`: uses shared helper with `MAX_HTTP_ATTEMPTS = 3` and `max_backoff = 10.0`; preserves endpoint, query params, location eligibility and scoring logic unchanged; term failures are isolated. Remotive remains not wired into `app.py`.
-- Task 02 tests: 43 mocked tests passed (20 matcher + 15 HTTP client + 7 source + 1 logging).
+## Prior Completed Work (committed history)
+- Task 01: matcher argument fixes, alias normalization, role exclusions, threshold 70, 20 matcher tests, DB backup/recalculation.
+- Task 02 (commit `20bd097`): shared HTTP helper with bounded retry/backoff, source migration to helper, centralized rotating logging, 43 mocked tests.
+- Task 02.1 (commit `7c67026`): Retry-After above `max_backoff` defers/aborts with `HTTPError`; 50 mocked tests; controlled read-only smoke test; stale Git docs corrected.
 
-## Task 02.1 Corrections
-1. Retry-After policy in `sources/http_client.py`:
-   - `Retry-After` (seconds or HTTP-date) within `max_backoff` is respected as the retry delay (still subject to `min_retry_delay`/`max_backoff`).
-   - If `Retry-After` exceeds `max_backoff`, the client no longer clamps it to `max_backoff` and retries early. It logs an ERROR that the retry is deferred because the requested delay exceeds `max_backoff`, raises `requests.HTTPError` with the response attached, and makes no further attempt.
-   - Sources catch `requests.RequestException`, so they log the failure and continue with the next query/term safely.
-   - Ordinary network failures/retryable statuses without `Retry-After` keep bounded exponential backoff.
-   - Tests: HTTP client tests 15 -> 20 (below, equal and above `max_backoff`, 503 above limit, HTTP-date above limit, bounded exponential backoff, parser HTTP-date cases; the old clamping test was removed) and source tests 7 -> 9 (Youth4work and Remotive deferred Retry-After then continued processing).
-2. Controlled live smoke test added at `scripts/live_source_smoke_test.py` and executed once (actual network calls, read-only, no SQLite access, no `app.py`, no `cleanup_jobs.py`):
-   - Youth4work: scope Nagpur / Laravel / page 1 / max 2 details. HTTP success; top-level keys `['browseAll', 'hasMore', 'page', 'pageSize', 'query', 'results', 'tip']`; `hasMore=False`; structure valid; 0 jobs returned; 0 detail requests made; no retry/error logs. Result: PASS for HTTP + structure; live detail path NOT exercised because there were no jobs.
-   - Remotive: scope term PHP only. HTTP success; top-level keys `['0-legal-notice', '00-warning', 'job-count', 'jobs', 'total-job-count']`; structure valid; 12 jobs returned (12 dict, 0 malformed); no retry/error logs. Locations: Worldwide 6, USA 3, "Americas, LATAM, Canada, USA timezones" 1, "USA, Canada, South Africa, Morocco, Europe, APAC, Latin America (LATAM), Western Asia (Middle East)" 1, "USA, Canada, USA timezones" 1; India mentions 0. Result: PASS for HTTP + structure.
-   - First smoke invocation failed before any network call with `ModuleNotFoundError: No module named 'logging_config'` (script dir on `sys.path` instead of project root); fixed by adding project root to `sys.path`; rerun succeeded with exit code 0.
-3. Documentation corrected: stale Git status removed from this file, and `PROJECT_STATUS.md`, `TASKS.md`, `TESTING.md`, `CHANGELOG.md` updated with mocked vs live results.
+## Completed in Task 03 (uncommitted)
+1. Added `engine/pipeline.py`: unified ingestion orchestrator. Calls both `youth4work.fetch_jobs()` and `remotive.fetch_jobs()` independently (one exception is recorded in `source_errors`, the other source continues), normalizes, validates location, applies `engine/job_matcher.py` only, checks duplicates, saves via `database.save_job_with_status`, reports counts, supports `dry_run=True`.
+2. Added `engine/job_normalization.py`: maps both sources into 14 common DB-compatible fields (`external_id, title, company, location, description, skills, job_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote`); source-prefixed IDs (`youth4work_<id>`, `remotive_<id>`); maps Remotive `company_name`, `candidate_required_location`, `tags`, `job_type`, `salary`, `url`; preserves exact location text.
+3. Added `engine/location_eligibility.py`: on-site/hybrid eligible only for Nagpur/Pune/Hyderabad; remote eligible only when location explicitly mentions India; missing/blank rejected; ambiguous remote locations (Worldwide, Anywhere, APAC, etc.) rejected and flagged `review_required`; phrase boundary matching so "Indianapolis"/"Puneet" do not match.
+4. Added `engine/deduplication.py`: canonical normalized URL (lowercase scheme/host, strip `www.`, default ports, fragments, tracking params, trailing slash, sort query) or exact normalized company+title+location triple only when all three are non-empty; never title-only; same existing external ID = update; duplicate in same run = skip.
+5. Updated `sources/remotive.py`: preserves endpoint, params, headers, timeout, retry/backoff, malformed response handling and per-term isolation; returns raw unique candidates; removed separate Remotive scoring and old location filtering so pipeline's single matcher/location rule govern ingestion.
+6. Updated `database/db.py`: added `save_job_with_status(job)` returning `inserted`/`updated`/`skipped` and read-only `fetch_existing_jobs()` using SQLite URI `mode=ro` (returns [] without creating missing DB); kept `save_job()` boolean API unchanged; preserves existing status/created_at; no schema migration required.
+7. Updated `app.py`: uses unified pipeline for both sources; `--dry-run` skips DB initialization and writes, prints summary; unknown args exit 2; prints accepted job details and ingestion summary.
+8. Added 31 mocked tests: location 8, normalization 4, dedup 6, database 3, pipeline 7, app 3. Updated Remotive source tests (count stays 9 total source tests).
+9. Executed live read-only dry-run `app.py --dry-run` once (exit 0, no DB writes): fetched Youth4work 14 + Remotive 11 = 25 normalized; location rejected 11 (7 ambiguous review); low-match rejected 14; duplicate 0; accepted 0; saved 0; updated 0; source errors none.
+10. Updated `docs/PROJECT_STATUS.md`, `docs/TASKS.md`, `docs/TESTING.md`, `docs/CHANGELOG.md`, `docs/SESSION_HANDOFF.md` with Task 03 details and actual command outputs.
 
-## Current Working Files (uncommitted Task 02.1 changes)
+## Current Working Files (uncommitted Task 03 changes)
+
 Modified:
-- `sources/http_client.py`
-- `tests/test_http_client.py`
+- `app.py`
+- `database/db.py`
+- `sources/remotive.py`
 - `tests/test_sources.py`
 - `docs/PROJECT_STATUS.md`
 - `docs/TASKS.md`
@@ -46,7 +45,16 @@ Modified:
 - `docs/SESSION_HANDOFF.md`
 
 New (untracked):
-- `scripts/live_source_smoke_test.py`
+- `engine/deduplication.py`
+- `engine/job_normalization.py`
+- `engine/location_eligibility.py`
+- `engine/pipeline.py`
+- `tests/test_app.py`
+- `tests/test_database.py`
+- `tests/test_deduplication.py`
+- `tests/test_job_normalization.py`
+- `tests/test_location_eligibility.py`
+- `tests/test_pipeline.py`
 
 Ignored runtime data (do not commit):
 - `logs/` (including `logs/jobhunt.log`)
@@ -56,56 +64,80 @@ Ignored runtime data (do not commit):
 
 ## Last Commands Executed and Actual Results
 
-Mocked test suite (final run after implementation):
+Mocked full suite:
 ```powershell
 .\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```
 ```text
-Ran 50 tests in 0.084s
+Ran 81 tests in 0.682s
 OK
 ```
-Exit code: 0. Breakdown: 20 matcher + 20 HTTP client + 9 source reliability + 1 logging.
+Exit code: 0. Breakdown: 20 matcher + 20 HTTP client + 9 source reliability + 1 logging + 8 location + 4 normalization + 6 dedup + 3 database + 7 pipeline + 3 app.
 
-Compile check (after script import fix):
+Compile check:
 ```powershell
-.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py sources\http_client.py sources\youth4work.py sources\remotive.py scripts\live_source_smoke_test.py tests\test_http_client.py tests\test_sources.py tests\test_logging_config.py tests\test_job_matcher.py
+.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py database\db.py engine\job_matcher.py engine\location_eligibility.py engine\job_normalization.py engine\deduplication.py engine\pipeline.py sources\http_client.py sources\youth4work.py sources\remotive.py tests\test_http_client.py tests\test_sources.py tests\test_logging_config.py tests\test_job_matcher.py tests\test_location_eligibility.py tests\test_job_normalization.py tests\test_deduplication.py tests\test_database.py tests\test_pipeline.py tests\test_app.py
 ```
 Exit code: 0.
 
-Controlled live smoke test:
+Controlled live dry-run (actual APIs, read-only, no DB writes):
 ```powershell
-.\venv\Scripts\python.exe scripts\live_source_smoke_test.py
+.\venv\Scripts\python.exe app.py --dry-run
 ```
-Exit code: 0; Youth4work PASS, Remotive PASS (details above).
-
-Database read-only verification before and after live smoke:
-- `database/jobs.db`: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4` (identical before and after)
-- 6 rows; scores/categories `[(1, 0, 'Not Relevant'), ..., (6, 0, 'Not Relevant')]` unchanged
-- No database modifications; `cleanup_jobs.py` and `app.py` were not run.
-
-Remote Git check:
-```powershell
-git ls-remote origin refs/heads/main
-```
+Exit code: 0
 ```text
-20bd09738210cd1ee7a7eb4b05f2d7ba789679c9	refs/heads/main
+INGESTION SUMMARY
+Mode: DRY RUN (no database writes)
+Fetched jobs per source:
+  - Youth4work: 14
+  - Remotive: 11
+Normalized jobs: 25
+Location rejected: 11 (ambiguous remote for review: 7)
+Low-match rejected: 14
+Duplicate candidates: 0
+Accepted candidates: 0
+New jobs saved: 0
+Existing jobs updated: 0
+Would insert: 0
+Would update: 0
+Database writes: none (dry run)
+Source errors: none
 ```
+Live observations:
+- Youth4work: 14 unique jobs collected (3 cities x 9 queries; search_errors=0, detail_errors=0, location_mismatches=0); all 14 scored 0 under the common matcher and were rejected as low-match.
+- Remotive: 11 unique raw jobs across 5 terms; all 11 location-rejected: 6 `Worldwide` plus 1 broad multi-region list flagged ambiguous review (7 total); 4 non-India (`USA` / USA/Canada timezones).
+- No job was accepted, so live save/update/duplicate paths were not exercised; covered only by mocked/temp-DB tests.
+
+Database read-only verification before and after live dry-run:
+- `database/jobs.db`: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4` (identical before/after)
+- 6 rows; scores/categories/statuses unchanged: `[(1, 0, 'Not Relevant', 'discovered'), ..., (6, 0, 'Not Relevant', 'discovered')]`
+- No DB writes; `initialize_database` and `save_job_with_status` not called by dry-run (verified by tests and code); `cleanup_jobs.py` not run; normal `app.py` save run not executed.
+
+Git verification commands:
+```powershell
+git status --short --untracked-files=all
+git log -1 --format="%H%n%s%n%ad" --date=iso-strict
+git ls-remote origin refs/heads/main
+git rev-list --left-right --count origin/main...HEAD
+```
+Actual results: branch `main`; latest commit `7c670263973d459fda275ef31c656eba34655420` ("task 2.1 worked", `2026-12-26T15:11:19+05:30`); remote returns same hash; tracking count `0 0`; Task 03 working files uncommitted as listed above.
 
 ## Current Problem / Remaining Risks
-- Youth4work live smoke returned 0 jobs for Nagpur/Laravel/page 1, so live detail fetching was not exercised; it is covered by mocked tests only.
-- Remotive "PHP" search returned 12 jobs, many not PHP-specific (e.g., Remote Office Assistant, Customer Service Representative, Freelance Writer), and 6 of 12 had `candidate_required_location = "Worldwide"`. Existing `location_eligible` treats "Worldwide" as eligible; actual India eligibility of those listings has not been established and needs review. Scoring/location logic was not changed in Task 02.1.
-- Retry-After above `max_backoff` now fails instead of waiting; this is intentional so retries stay bounded and never happen earlier than requested.
-- Remaining P1: duplicate prevention across sources, location normalization, experience filtering, Remotive Worldwide eligibility review.
-- Dashboard remains in development; Remotive is not wired into `app.py`; Greenhouse and Lever are planned.
+- Live dry-run accepted 0 jobs due strict location rules + strict matcher (Youth4work 14 low-match; Remotive 11 location-rejected). No live accepted job observed; live insert/update/dedup not exercised end-to-end.
+- Normal live save run against real SQLite has not been executed; requires PM approval. `cleanup_jobs.py` prohibited.
+- Remotive live dry-run returned no India-eligible listing; real India-eligible supply/query coverage remains unknown. Remotive now returns all raw candidates for pipeline filtering, so source-level `calculate_score`/`location_eligible` were removed.
+- Dedup conservative triple (normalized company+title+location) could group distinct listings sharing all three values; URL normalization is primary. No schema migration was needed/performed.
+- Experience filtering still open. Dashboard not implemented/verified; Greenhouse/Lever planned; auto-apply not implemented.
+- Existing 6 jobs remain all score 0 / Not Relevant / discovered.
 
 ## Next Exact Step
-Wait for Product Manager review/approval of Task 02.1. Recommended next task: Task 03 dashboard development (P2), with the Remotive "Worldwide" India-eligibility review handled as a follow-up P1 item. Do not start Task 03, commit, or push until instructed.
+Wait for Product Manager review/approval of Task 03. Do not commit or push until instructed. Recommended next task after approval: Task 04 dashboard development/review (P2), with remaining P1 experience filtering as a separate follow-up. Do not start Task 04 without instructions.
 
 ## Do Not Repeat
-- Do not modify matcher scoring, threshold, Remotive scoring or location eligibility unless explicitly assigned.
-- Do not run `cleanup_jobs.py` without approval and backup plan.
-- Do not run `app.py` against the database without approval.
-- Do not execute full/unrestricted live API searches; use the scoped smoke script if live verification is requested again.
-- Do not commit `database/jobs.db`, `database/backups/` or `logs/`.
-- Do not make live API calls in automated tests; keep automated tests mocked.
-- Do not wire Remotive into `app.py` or build the dashboard unless assigned.
+- Do not commit or push Task 03 changes without explicit Product Manager approval.
+- Do not run `cleanup_jobs.py`, delete/reset the database, or run normal `app.py` save mode against real SQLite without approval. `app.py --dry-run` is read-only and safe.
+- Do not make live API calls inside automated tests; keep tests mocked. Use controlled dry-run only if live verification is requested.
+- Do not modify matcher scoring, threshold, or source endpoints/retry policies unless explicitly assigned.
+- Do not assume "Worldwide" or missing location is India-eligible; ambiguous remote locations must stay rejected/flagged for review.
+- Do not build dashboard, add Greenhouse/Lever, or implement auto-apply unless assigned.
+- Do not commit `database/jobs.db`, `database/backups/`, `logs/`, `venv/`, or `__pycache__/`.

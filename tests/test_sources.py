@@ -345,7 +345,7 @@ class RemotiveReliabilityTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["id"], 501)
         self.assertEqual(results[0]["title"], "Laravel Developer")
-        self.assertEqual(results[0]["match_score"], 90)
+        self.assertNotIn("match_score", results[0])
 
         self.assertEqual(get_mock.call_count, 4)
         self.assertEqual(
@@ -424,17 +424,50 @@ class RemotiveReliabilityTests(unittest.TestCase):
         self.assertIn("Search failure", output)
         self.assertIn("PHP", output)
 
-    def test_location_eligibility_and_scoring_logic_unchanged(self):
-        self.assertTrue(
-            remotive.location_eligible({"candidate_required_location": "India"})
+    def test_fetch_jobs_returns_candidates_without_scoring_or_location_filtering(self):
+        react_worldwide = {
+            "id": 601,
+            "title": "React Developer",
+            "description": "<p>React frontend role</p>",
+            "tags": ["React", "JavaScript"],
+            "url": "https://remotive.test/job/601",
+            "candidate_required_location": "Worldwide",
+        }
+        laravel_missing_location = {
+            "id": 602,
+            "title": "Laravel Developer",
+            "description": "<p>Laravel backend role</p>",
+            "tags": ["Laravel", "PHP"],
+            "url": "https://remotive.test/job/602",
+        }
+        india_job = self._valid_job()
+        response = FakeResponse(
+            200,
+            json_data={
+                "jobs": [
+                    react_worldwide,
+                    laravel_missing_location,
+                    india_job,
+                ]
+            },
         )
-        self.assertTrue(
-            remotive.location_eligible({"candidate_required_location": "Worldwide"})
+
+        with patch.object(
+            remotive, "SEARCH_TERMS", ["PHP"]
+        ), patch(
+            "sources.remotive.requests.get", return_value=response
+        ) as get_mock:
+            results = remotive.fetch_jobs()
+
+        # The source returns raw candidates for pipeline scoring/location checks.
+        self.assertEqual(
+            [job["id"] for job in results],
+            [601, 602, 501],
         )
-        self.assertFalse(
-            remotive.location_eligible({"candidate_required_location": "USA only"})
-        )
-        self.assertEqual(remotive.calculate_score(self._valid_job()), 90)
+        self.assertEqual(get_mock.call_count, 1)
+        for job in results:
+            self.assertNotIn("match_score", job)
+            self.assertNotIn("match_category", job)
 
 
 if __name__ == "__main__":

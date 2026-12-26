@@ -1,72 +1,57 @@
+import sys
 
-from config import MINIMUM_MATCH_SCORE
-from database.db import initialize_database, save_job
+from engine.pipeline import format_ingestion_summary, run_ingestion
 from logging_config import configure_logging
-from sources.youth4work import fetch_jobs
-from engine.job_matcher import (
-    calculate_match_score,
-    get_match_category
-)
 
 
-def main():
-
+def main(argv=None):
     configure_logging()
-    initialize_database()
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    unknown_args = [arg for arg in args if arg != "--dry-run"]
+    if unknown_args:
+        print(f"Unknown option(s): {' '.join(unknown_args)}")
+        print("Usage: python app.py [--dry-run]")
+        return 2
+
+    dry_run = "--dry-run" in args
 
     print("\n================================")
     print("       MAYANK AI JOB HUNTER")
-    print("================================\n")
+    print("================================")
+    if dry_run:
+        print("DRY RUN: no database writes will be made.")
+    print()
 
-    jobs = fetch_jobs()
+    summary = run_ingestion(dry_run=dry_run)
 
-    print(f"\nFetched jobs: {len(jobs)}\n")
+    total_fetched = sum(summary.fetched_by_source.values())
+    print(f"\nFetched jobs: {total_fetched}\n")
 
-    saved_count = 0
-
-    for index, job in enumerate(jobs, 1):
-
-        title = job.get("title", "")
-        description = job.get("description", "")
-        skills = job.get("skills", "")
-
-        score = calculate_match_score(
-            title,
-            description,
-            skills,
-        )
-
-        category = get_match_category(score)
-
-        job["match_score"] = score
-        job["match_category"] = category
-
-        # Ignore jobs below the configured relevance threshold
-        if score < MINIMUM_MATCH_SCORE:
-            continue
-
-        if save_job(job):
-            saved_count += 1
-
-        print(f"{index}. {title}")
+    for index, job in enumerate(summary.accepted_jobs, 1):
+        print(f"{index}. {job.get('title', '')}")
         print(f"Company: {job.get('company', 'Unknown')}")
         print(f"Location: {job.get('location', 'Unknown')}")
-        print(f"Skills: {skills}")
+        print(f"Skills: {job.get('skills', '')}")
         print(
-    f"Experience: "
-    f"{job.get('experience_required') or 'Not disclosed'}")
+            "Experience: "
+            f"{job.get('experience_required') or 'Not disclosed'}"
+        )
         print(f"Salary: {job.get('salary') or 'Not disclosed'}")
-        print(f"Match: {score}/100 - {category}")
+        print(
+            f"Match: {job.get('match_score', 0)}/100 - "
+            f"{job.get('match_category', 'Not Relevant')}"
+        )
         print(f"Source: {job.get('source', 'Unknown')}")
-        print(f"Apply: {job.get('url') or job.get('job_url')}")
+        print(f"Action: {job.get('planned_action', 'accepted')}")
+        print(f"Apply: {job.get('job_url') or ''}")
         print("-" * 60)
 
-    print("\n================================")
-    print(f"Fetched: {len(jobs)}")
-    print(f"Saved/Updated: {saved_count}")
+    print()
+    print(format_ingestion_summary(summary))
     print("Job Hunter completed.")
-    print("================================")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

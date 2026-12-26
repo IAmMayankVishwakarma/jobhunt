@@ -1,5 +1,62 @@
 # CHANGELOG
 
+## 2026-12-26 - Task 03: Unified Job Ingestion Pipeline
+
+Added:
+- `engine/pipeline.py`: unified ingestion orchestrator for Youth4work and Remotive. Fetches both sources independently, normalizes, validates locations, applies the single common matcher, checks duplicates, saves qualified jobs, reports counts, and isolates one source failure from the other. Supports `dry_run=True`.
+- `engine/job_normalization.py`: common 14-field normalization for both sources; source-prefixed external IDs (`youth4work_<id>`, `remotive_<id>`); maps Remotive `company_name`, `candidate_required_location`, `tags`, `job_type`, `salary`, `url`; preserves exact source location text.
+- `engine/location_eligibility.py`: testable location validation. On-site/hybrid requires Nagpur/Pune/Hyderabad; remote requires explicit India wording; missing locations rejected; Worldwide/broad ambiguous remote locations rejected and flagged `review_required`.
+- `engine/deduplication.py`: conservative duplicate tracker. Normalized application URL (safe canonicalization) or exact normalized company+title+location triple; same external ID updates; title-only never marks duplicate.
+- Tests: `tests/test_location_eligibility.py` (8), `tests/test_job_normalization.py` (4), `tests/test_deduplication.py` (6), `tests/test_database.py` (3), `tests/test_pipeline.py` (7), `tests/test_app.py` (3) — 31 new mocked tests.
+
+Changed:
+- `app.py`: now runs the unified pipeline for both sources, prints accepted job details and ingestion summary, supports `--dry-run` (no database writes), and rejects unknown options with exit code 2.
+- `sources/remotive.py`: `fetch_jobs()` now returns raw unique candidates using the preserved endpoint, query params, headers, timeout, retry/backoff and per-term error isolation; removed separate Remotive scoring and old location eligibility filtering so only the common matcher and location validator govern ingestion.
+- `database/db.py`: added `save_job_with_status()` returning `inserted`/`updated`/`skipped` and read-only `fetch_existing_jobs()` for duplicate detection; kept existing `save_job()` boolean return compatible; preserves existing `status`/`created_at` on update; no schema migration required.
+- `tests/test_sources.py`: Remotive fetch tests updated for raw candidate output (no source-level scoring/location filters); source test count remains 9.
+- `docs/PROJECT_STATUS.md`, `docs/TASKS.md`, `docs/TESTING.md`, `docs/SESSION_HANDOFF.md`: updated with Task 03 architecture, tests, live dry-run observations, actual Git state and remaining risks.
+
+Improved:
+- Both sources are now wired through one application pipeline and one matching engine (`engine/job_matcher.py`), threshold still 70.
+- Cross-source duplicate prevention, consistent location validation, separate insert/update reporting, safe read-only dry-run, and source failure isolation.
+- Existing SQLite data remains compatible; no schema migration, no deletions, no `cleanup_jobs.py` run.
+
+Files Created:
+- `engine/deduplication.py`
+- `engine/job_normalization.py`
+- `engine/location_eligibility.py`
+- `engine/pipeline.py`
+- `tests/test_app.py`
+- `tests/test_database.py`
+- `tests/test_deduplication.py`
+- `tests/test_job_normalization.py`
+- `tests/test_location_eligibility.py`
+- `tests/test_pipeline.py`
+
+Files Modified:
+- `app.py`
+- `database/db.py`
+- `sources/remotive.py`
+- `tests/test_sources.py`
+- `docs/PROJECT_STATUS.md`
+- `docs/TASKS.md`
+- `docs/TESTING.md`
+- `docs/CHANGELOG.md`
+- `docs/SESSION_HANDOFF.md`
+
+Tests Executed:
+- Mocked: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v` -> `Ran 81 tests in 0.682s` - `OK` (exit code 0). Breakdown: 20 matcher + 20 HTTP client + 9 source + 1 logging + 8 location + 4 normalization + 6 dedup + 3 database + 7 pipeline + 3 app.
+- Compile: `.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py database\db.py engine\job_matcher.py engine\location_eligibility.py engine\job_normalization.py engine\deduplication.py engine\pipeline.py sources\http_client.py sources\youth4work.py sources\remotive.py tests\test_http_client.py tests\test_sources.py tests\test_logging_config.py tests\test_job_matcher.py tests\test_location_eligibility.py tests\test_job_normalization.py tests\test_deduplication.py tests\test_database.py tests\test_pipeline.py tests\test_app.py` -> exit code 0.
+- Live read-only dry-run: `.\venv\Scripts\python.exe app.py --dry-run` -> exit code 0. Fetched Youth4work 14 + Remotive 11 = 25 normalized; location rejected 11 (7 ambiguous for review); low-match rejected 14; duplicate 0; accepted 0; new saved 0; existing updated 0; would insert/update 0/0; source errors none; database writes none.
+- Database read-only check before/after live dry-run: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4` unchanged; 6 rows, all score/category/status unchanged.
+- Git verification: branch `main`, latest commit `7c670263973d459fda275ef31c656eba34655420` ("task 2.1 worked"), matching `origin/main`; Task 03 changes uncommitted; no commit/push.
+
+Known Remaining Issues:
+- Live dry-run accepted 0 jobs (Youth4work 14 low-match; Remotive 11 location-rejected), so live insert/update/duplicate persistence paths were not exercised; covered by mocked/temp-SQLite tests only.
+- Normal live save run against real SQLite not executed; `cleanup_jobs.py` not run; dashboard not verified.
+- Experience filtering remains open; Greenhouse/Lever and auto-apply planned/not implemented.
+- Existing 6 DB jobs remain all score 0 / Not Relevant / discovered.
+
 ## 2026-12-26 - Task 02.1: Retry-After Policy Correction and Controlled Live Smoke Test
 
 Added:

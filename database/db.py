@@ -76,18 +76,69 @@ def initialize_database():
         conn.close()
 
 
-def save_job(job):
+def fetch_existing_jobs():
+    """Return lightweight existing job rows using a read-only connection.
+
+    Used for duplicate detection before writing. Never creates the database
+    file or table.
+    """
+    database_path = Path(DATABASE_PATH)
+    if not database_path.exists():
+        return []
+
+    uri = database_path.resolve().as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True)
+    conn.row_factory = sqlite3.Row
+
+    try:
+        table_exists = conn.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'jobs'"
+        ).fetchone()
+        if not table_exists:
+            return []
+
+        rows = conn.execute(
+            """
+            SELECT id, external_id, title, company, location,
+                   job_url, source, status
+            FROM jobs
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
+
+
+def _job_external_id(job):
+    external_id = str(
+        job.get("external_id")
+        or job.get("id")
+        or job.get("url")
+    )
+
+    if not external_id or external_id == "None":
+        return ""
+    return external_id
+
+
+def save_job_with_status(job):
+    """Insert or update a job and return ``inserted``/``updated``/``skipped``.
+
+    Existing callers can keep using ``save_job`` which returns a boolean.
+    """
     conn = get_connection()
 
     try:
-        external_id = str(
-            job.get("external_id")
-            or job.get("id")
-            or job.get("url")
-        )
+        external_id = _job_external_id(job)
 
-        if not external_id or external_id == "None":
-            return False
+        if not external_id:
+            return "skipped"
+
+        existing_row = conn.execute(
+            "SELECT id FROM jobs WHERE external_id = ?",
+            (external_id,),
+        ).fetchone()
 
         conn.execute("""
             INSERT INTO jobs (
@@ -145,7 +196,11 @@ def save_job(job):
         ))
 
         conn.commit()
-        return True
+        return "updated" if existing_row else "inserted"
 
     finally:
         conn.close()
+
+
+def save_job(job):
+    return save_job_with_status(job) != "skipped"

@@ -1,7 +1,6 @@
 import logging
 
 import requests
-from bs4 import BeautifulSoup
 
 from logging_config import configure_logging
 from sources.http_client import request_json
@@ -23,60 +22,13 @@ MAX_HTTP_ATTEMPTS = 3
 MAX_RETRY_BACKOFF = 10.0
 
 
-def clean_text(html):
-    soup = BeautifulSoup(html or "", "html.parser")
-    return soup.get_text(" ", strip=True).lower()
-
-
-def calculate_score(job):
-
-    title = (job.get("title") or "").lower()
-    description = clean_text(job.get("description"))
-    tags = " ".join(job.get("tags") or []).lower()
-
-    text = f"{title} {description} {tags}"
-
-    score = 0
-
-    if "laravel" in title:
-        score += 45
-    elif "php" in title:
-        score += 40
-    elif "backend developer" in title:
-        score += 20
-
-    if "laravel" in text:
-        score += 20
-
-    if "php" in text:
-        score += 15
-
-    for skill in ["mysql", "rest api", "redis"]:
-        if skill in text:
-            score += 5
-
-    return min(score, 100)
-
-
-def location_eligible(job):
-
-    location = (
-        job.get("candidate_required_location") or ""
-    ).lower()
-
-    allowed = [
-        "india",
-        "worldwide",
-        "anywhere",
-        "all countries",
-        "everywhere"
-    ]
-
-    return any(item in location for item in allowed)
-
-
 def fetch_jobs():
+    """Fetch unique raw Remotive jobs for the unified ingestion pipeline.
 
+    This source module intentionally does not score jobs or decide location
+    eligibility. The pipeline normalizes each job and applies the single
+    common matcher and location policy.
+    """
     configure_logging()
     logger.info("[Remotive] Fetch started | terms=%d", len(SEARCH_TERMS))
 
@@ -137,31 +89,9 @@ def fetch_jobs():
             if not job_id:
                 continue
 
-            try:
-                score = calculate_score(job)
-
-                if score < 30:
-                    continue
-
-                if not location_eligible(job):
-                    continue
-            except (TypeError, ValueError, AttributeError) as error:
-                logger.warning(
-                    "[Remotive] Skipping malformed job %s | term=%s: %s",
-                    job_id, term, error,
-                )
-                continue
-
-            job["match_score"] = score
-
             collected[job_id] = job
 
     results = list(collected.values())
-
-    results.sort(
-        key=lambda item: item["match_score"],
-        reverse=True
-    )
 
     logger.info(
         "[Remotive] Fetch completed | unique_jobs=%d", len(results)
