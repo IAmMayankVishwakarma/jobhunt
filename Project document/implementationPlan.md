@@ -1,0 +1,1 @@
+AI ko ye pata hona chahiye ki kis sequence mein feture aur model ko develop karna hai 

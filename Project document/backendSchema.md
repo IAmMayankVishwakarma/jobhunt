@@ -1,0 +1,1 @@
+data kese manage kar rhe ho konsa database table structure relations of the table yha likho authentication data store aur orgnize kese hoga ye sab yha likho

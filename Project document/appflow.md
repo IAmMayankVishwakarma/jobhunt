@@ -1,0 +1,1 @@
+isme saare fetures and navigation dalo llike user journy kesi hogi kya click karne par kya khulega 
