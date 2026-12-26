@@ -1,4 +1,5 @@
 
+from config import MINIMUM_MATCH_SCORE
 from database.db import initialize_database, save_job
 from sources.youth4work import fetch_jobs
 from engine.job_matcher import (
@@ -27,12 +28,10 @@ def main():
         description = job.get("description", "")
         skills = job.get("skills", "")
 
-        # Include skills in matching
-        full_description = f"{description} {skills}"
-
         score = calculate_match_score(
             title,
-            full_description
+            description,
+            skills,
         )
 
         category = get_match_category(score)
@@ -40,8 +39,8 @@ def main():
         job["match_score"] = score
         job["match_category"] = category
 
-        # Ignore irrelevant jobs
-        if score < 40:
+        # Ignore jobs below the configured relevance threshold
+        if score < MINIMUM_MATCH_SCORE:
             continue
 
         if save_job(job):

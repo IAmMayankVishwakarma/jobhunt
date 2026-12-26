@@ -1,10 +1,3 @@
-CITIES = [
-    "Nagpur",
-    "Pune",
-    "Hyderabad"
-]
-
-
 CITIES = ["Nagpur", "Pune", "Hyderabad"]
 
 JOB_ROLES = [

@@ -2,11 +2,13 @@
 
 ## P0 — Critical
 
-- [ ] Fix matcher function argument integration in app.py.
-- [ ] Fix matcher function argument integration in cleanup_jobs.py.
-- [ ] Use MINIMUM_MATCH_SCORE consistently.
-- [ ] Add automated matcher tests.
-- [ ] Verify irrelevant jobs are rejected.
+- [x] Fix matcher function argument integration in app.py.
+- [x] Fix matcher function argument integration in cleanup_jobs.py.
+- [x] Use MINIMUM_MATCH_SCORE consistently.
+- [x] Add automated matcher tests.
+- [x] Verify irrelevant jobs are rejected.
+
+Task 01 verification (2026-12-26): 20 matcher unit tests passed; database backup and score recalculation completed.
 
 ## P1 — Job Search Reliability
 
