@@ -1,0 +1,175 @@
+# ============================================================
+# Secrets & environment variables
+# ============================================================
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+
+# Local/private config overrides
+config.local.*
+local_settings.py
+secrets.py
+secrets.json
+
+# Credentials, keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.ppk
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials*.json
+client_secret*.json
+service-account*.json
+service_account*.json
+token*.json
+cookies*.json
+.netrc
+.npmrc
+.pypirc
+.aws/
+.ssh/
+.streamlit/secrets.toml
+
+# ============================================================
+# Local database / scraped data (precious user data)
+# ============================================================
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.mdb
+*.accdb
+database/*.db
+database/*.db-*
+database/*.sqlite
+database/*.sqlite3
+
+# Database dumps / backups
+*.dump
+*.sql.gz
+*.sqlite.bak
+*.db.bak
+*.bak
+backups/
+backup/
+
+# ============================================================
+# Logs & user uploads
+# ============================================================
+logs/
+uploads/
+media/
+*.log
+*.log.*
+
+# ============================================================
+# Python virtual environments
+# ============================================================
+/venv/
+/.venv/
+/env/
+/ENV/
+/env.bak/
+/venv.bak/
+
+# ============================================================
+# Python caches & build artifacts
+# ============================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+build/
+develop-eggs/
+dist/
+eggs/
+.installed.cfg
+lib64/
+parts/
+sdist/
+wheels/
+pip-log.txt
+pip-delete-this-directory.txt
+MANIFEST
+
+# ============================================================
+# Test / tooling caches
+# ============================================================
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.cache/
+.coverage
+.coverage.*
+.coveragerc
+coverage.xml
+htmlcov/
+*.cover
+.eslintcache
+.stylelintcache
+.parcel-cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ============================================================
+# Frontend / Node (dashboard)
+# ============================================================
+node_modules/
+.next/
+.nuxt/
+.svelte-kit/
+.astro/
+.vercel/
+.netlify/
+.yarn/
+.pnp.*
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================================================
+# Editors / IDEs / OS files
+# ============================================================
+.vscode/
+.idea/
+.fleet/
+.history/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ============================================================
+# Runtime files
+# ============================================================
+*.pid
+*.pid.lock
+*.seed
+celerybeat-schedule*
