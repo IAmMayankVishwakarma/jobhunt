@@ -1,6 +1,6 @@
 # SYSTEM ARCHITECTURE
 
-Last Updated: 2026-12-26 (Task 04.1)
+Last Updated: 2026-12-26 (Task 04.3)
 
 ## Application Flow
 
@@ -30,7 +30,7 @@ SQLite schema, migration-safe initialization, job storage and the company regist
 Jobs table (existing databases are migrated in place by adding only missing columns):
 `id, external_id, title, company, location, description, skills, job_url, apply_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote, match_score, match_category, status, created_at`.
 - Task 04.1 adds `apply_url TEXT DEFAULT ''` to fresh tables and via `ALTER TABLE jobs ADD COLUMN apply_url TEXT DEFAULT ''` when an existing DB lacks it (checked with `PRAGMA table_info(jobs)`). Existing rows are preserved and get empty-string backfill.
-- `save_job_with_status()` inserts/updates `apply_url` on conflict but keeps `status` out of the update clause, so re-ingestion updates the URL without resetting application status.
+- `save_job_with_status()` inserts `apply_url` and, on conflict, uses `apply_url = COALESCE(NULLIF(excluded.apply_url, ''), jobs.apply_url, '')` (Task 04.2): a non-empty incoming value updates the stored value, an empty or missing incoming value preserves the existing stored value, and new jobs without `apply_url` store `""`. `status` stays out of the update clause, so re-ingestion never resets application status.
 
 Company registry table `companies` (new in Task 04):
 - `id INTEGER PRIMARY KEY AUTOINCREMENT`
@@ -145,11 +145,12 @@ Only these verified boards are seeded. Adding another company requires explicit 
 Database: SQLite
 Path: `database/jobs.db`
 
-Real database state at the end of Task 04.1: still 6 existing jobs, pre-migration schema (no `companies` table and no `apply_url` column), SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, size 40960 bytes, mtime_ns 1798274898368450200, unchanged by Task 04/04.1 work and read-only dry-run diagnostics. The `companies` and `apply_url` migrations will run on the next normal save-mode startup after Product Manager approval.
+Real database state after Task 04.2 (unchanged by documentation-only Task 04.3): still 6 existing jobs, pre-migration schema (no `companies` table and no `apply_url` column), SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, size 40960 bytes, mtime_ns 1798274898368450200, unchanged by Task 04/04.1/04.2 work and read-only dry-run diagnostics. No normal live save run has been executed. The `companies` and `apply_url` migrations will run on the next normal save-mode startup after Product Manager approval.
 
-Schema changes in Task 04 / Task 04.1:
+Schema changes in Task 04 / Task 04.1 / Task 04.2:
 - Task 04: new `companies` table and unique index `idx_companies_provider_board_id`.
 - Task 04.1: new `jobs.apply_url TEXT DEFAULT ''` column (migration-safe, existing rows/statuses preserved).
+- Task 04.2: no schema change; UPSERT preserves existing stored `apply_url` when incoming value is empty/missing, and `status` is not updated on conflict.
 - No deletions/resets; no other existing job columns removed or changed.
 
 ## Out of Scope for Task 04

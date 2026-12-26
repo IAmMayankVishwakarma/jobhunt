@@ -27,7 +27,7 @@ Task 03 verification (2026-12-26): Unified ingestion pipeline integrates Youth4w
 
 ## Task 04 - Company Career Pages + ATS Integrations (committed and pushed in 753ec71)
 
-Repository state after Task 04 commit: branch `main`; latest commit `753ec71b620816573793d0eb21363d86d9153855` ("task 4 completed", 2026-12-26T19:45:12+05:30), matching `origin/main` (`0 0`). Task 04 was committed and pushed; working tree was clean at the beginning of Task 04.1. (Current HEAD is now `d0be007` after Task 04.1; Task 04.2 is the current task.)
+Repository state after Task 04 commit: branch `main`; latest commit `753ec71b620816573793d0eb21363d86d9153855` ("task 4 completed", 2026-12-26T19:45:12+05:30), matching `origin/main` (`0 0`). Task 04 was committed and pushed; working tree was clean at the beginning of Task 04.1. (Task 04.1 was later committed and pushed in `d0be007`; Task 04.2 was later committed and pushed in `3a5d096`, which is the current HEAD. Task 05 is ready for planning and not implemented.)
 
 - [x] Migration-safe SQLite company registry (`companies` table, unique `(provider, board_id)`, add/update/disable/list/update-fetch-status functions, existing jobs/statuses preserved, no deletes/resets).
 - [x] Seed only verified boards with stored evidence: Groww (`greenhouse`/`groww`), Meesho (`lever`/`meesho`), Supabase (`ashby`/`supabase`). No invented board IDs or automatic company discovery.
@@ -66,27 +66,39 @@ Task 04.1 verification (2026-12-26):
 - Mocked suite: 114 tests pass (`Ran 114 tests in 2.803s`, `OK`, exit 0). Changes at Task 04.1: `tests/test_job_normalization.py` +1 (now 7), `tests/test_database.py` +1 (now 8), `tests/test_ats_pipeline.py` assertions extended (still 11). Compile check exit 0.
 - Controlled read-only diagnostic dry-run (actual ATS APIs, one verified board per provider, Youth4work/Remotive stubbed, write functions guarded): 148 fetched/normalized (8/63/77); location rejected 146 (`ambiguous_remote_location` 77 review required; `outside_target_locations` 69); eligible location 2; low-match rejected 2 (Meesho/Lever, score 0 each); duplicate 0; accepted 0; would insert/update 0/0; source errors none. Real DB unchanged (same size/mtime/SHA-256; tables `jobs`, `sqlite_sequence`; 6 rows; no `apply_url` column/`companies` table yet).
 
-## Task 04.2 - Preserve Existing Apply URLs + Final Documentation Sync (CURRENT TASK; implemented and verified locally; UNCOMMITTED; NOT complete pending Product Manager review)
+## Task 04.2 - Preserve Existing Apply URLs + Final Documentation Sync (committed and pushed in 3a5d096)
 
-Actual repository state at the beginning of Task 04.2: branch `main`, latest commit `d0be00759a317791351dc03955b2e33800caa4df` ("feat: Implement apply_url persistence and related tests for ATS integrations", 2026-12-26T19:59:16+05:30), matching `origin/main` (`0 0`); Task 04.1 committed and pushed there; working tree clean.
+Actual repository state at the beginning of Task 04.2: branch `main`, latest commit `d0be00759a317791351dc03955b2e33800caa4df` ("feat: Implement apply_url persistence and related tests for ATS integrations", 2026-12-26T19:59:16+05:30), matching `origin/main` (`0 0`); Task 04.1 committed and pushed there; working tree clean. Task 04.2 was later reviewed and approved by the Product Manager and committed and pushed in `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` ("fix: preserve existing apply_url on ingestion and sync docs for task 04.2", 2026-12-26T20:19:02+05:30), which is the current HEAD.
 
 - [x] Update `database/db.py` UPSERT so incoming non-empty `apply_url` updates the stored value and empty/missing incoming `apply_url` preserves the existing stored value via `COALESCE(NULLIF(excluded.apply_url, ''), jobs.apply_url, '')`; new jobs without `apply_url` store `""`.
 - [x] Do not change job status, other job fields, schema, matcher logic or location rules.
 - [x] Add regression test covering: insert v1 -> update v2 -> re-save with empty `apply_url` still v2 -> re-save without `apply_url` key still v2 -> `status='applied'` preserved -> new job without `apply_url` stores `""`.
 - [x] Full mocked suite 115 tests pass (new `test_database` test passes); compile check (28 files) exit 0.
-- [x] Update `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md` with actual Git state (`d0be007`, Task 04.1 committed/pushed, Task 04.2 current).
-- [ ] Product Manager review; commit/push only if explicitly approved (not performed; Task 04.2 not complete).
+- [x] Update `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md` at implementation time with then-current Git state (`d0be007`, Task 04.1 committed/pushed, Task 04.2 uncommitted); Task 04.3 later corrects these status references.
+- [x] Product Manager review completed; code change approved and commit/push completed in `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a`.
 - [ ] Normal live save run against real database (not executed; requires PM approval).
 
 Task 04.2 verification (2026-12-26):
 - Mocked suite: 115 tests pass (`Ran 115 tests in 4.110s`, `OK`, exit 0). Changes: `tests/test_database.py` +1 (now 9; `test_repeated_saves_preserve_apply_url_when_incoming_is_empty_or_missing`); all other test files unchanged.
 - Compile check (28 files): exit code 0.
 - Real `database/jobs.db` unchanged (size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`; tables `jobs`, `sqlite_sequence`; 6 rows; still no `apply_url` column or `companies` table).
-- No live run, no save-mode execution, no `cleanup_jobs.py`, no commit/push performed in Task 04.2.
+- No live run, save-mode execution or `cleanup_jobs.py` performed during Task 04.2 implementation. Task 04.2 was later committed and pushed in `3a5d096`.
 
-## Next Roadmap (Task 05-08; not started)
+## Task 04.3 - Correct Documentation After Task 04.2 Commit (CURRENT TASK; documentation-only; uncommitted; pending Product Manager review)
 
-- [ ] **Task 05:** Indeed, Naukri and Hirect integration feasibility and supported connectors.
+Actual repository state at the beginning of Task 04.3: branch `main`, latest commit `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` ("fix: preserve existing apply_url on ingestion and sync docs for task 04.2", 2026-12-26T20:19:02+05:30), matching `origin/main` (`0 0`); Task 04.2 committed and pushed there and approved by the Product Manager; working tree clean.
+
+- [x] Inspect and correct `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md`, `docs/ARCHITECTURE.md`.
+- [x] Mark Task 04.2 as committed and pushed in `3a5d096` and remove claims that it is uncommitted or awaiting Product Manager review.
+- [x] Update latest-commit references to `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` and mark Task 05 (Indeed/Naukri/Hirect feasibility and supported connectors) as ready for planning, not implemented.
+- [x] Preserve historical records, technical details, test results and known limitations; no application code, test files or database files modified; no live network calls, ingestion, cleanup or tests run in Task 04.3.
+- [ ] Product Manager review of Task 04.3 documentation corrections; no commit or push performed (awaiting approval).
+
+Task 04.3 verification (2026-12-26): documentation consistency review across all six files; `git diff --check`; `git status --short --branch --untracked-files=all`; `git diff` review. Only the six documentation files modified; no commit or push performed. Latest executed test result remains Task 04.2's `Ran 115 tests in 4.110s` / `OK` (exit 0), compile exit 0; no tests were run or claimed for Task 04.3.
+
+## Next Roadmap (Task 05 ready for planning; Task 06-08 not started)
+
+- [ ] **Task 05:** Indeed, Naukri and Hirect integration feasibility and supported connectors - ready for planning; not implemented.
 - [ ] **Task 06:** Dashboard.
 - [ ] **Task 07:** Resume/profile and application tracking.
 - [ ] **Task 08:** Assisted application automation with user approval before final submission.
@@ -107,4 +119,4 @@ Task 04.2 verification (2026-12-26):
 Live dry-runs under the current location eligibility and matcher threshold have accepted 0 jobs: Task 03 fetched 25 accepted 0; Task 04 smoke fetched 148 accepted 0; Task 04.1 diagnostic fetched 148 with `ambiguous_remote_location` 77 (review required), `outside_target_locations` 69, and 2 low-match rejected at score 0. Actual job relevance, strictness of location eligibility for ATS boards, and source coverage need further investigation with the Product Manager. This is separate from the documented mocked/temp-DB verification. Task 04.2 did not change location rules or threshold 70.
 
 ## Completion Rule
-A task is complete only after code changes, verification and Product Manager review. Task 04.1 is committed and pushed in `d0be007`; Task 04 is committed and pushed in `753ec71`. Task 04.2 is implemented and verified locally (115 mocked tests, compile exit 0) but is NOT complete, committed or pushed; it awaits Product Manager review.
+A task is complete only after code changes (where applicable), verification and Product Manager review. Task 04.2 is committed and pushed in `3a5d096`; Task 04.1 is committed and pushed in `d0be007`; Task 04 is committed and pushed in `753ec71`. Task 04.3 documentation corrections are applied locally and await Product Manager review; they are uncommitted and not pushed. Task 05 is ready for planning; not implemented.

@@ -1,6 +1,6 @@
 # TESTING REPORT
 
-Last Updated: 2026-12-26 (Task 04.2)
+Last Updated: 2026-12-26 (Task 04.3)
 
 ## Environment
 OS: Windows  
@@ -8,9 +8,9 @@ Python: 3.15.3
 Virtual Environment: venv (`D:\PROJECT\jobhunt\venv`)  
 Installed relevant packages: requests 2.34.2, beautifulsoup4 4.15.0
 
-## Test Results (latest: Task 04.2, 2026-12-26)
+## Test Results (latest executed: Task 04.2, 2026-12-26; unchanged by documentation-only Task 04.3)
 
-Actual repository state at start of Task 04.2: branch `main`, latest commit `d0be00759a317791351dc03955b2e33800caa4df` ("feat: Implement apply_url persistence and related tests for ATS integrations"), Task 04.1 committed and pushed there, matching `origin/main` (`0 0`); working tree was clean.
+Repository state at start of Task 04.2: branch `main`, commit `d0be00759a317791351dc03955b2e33800caa4df` ("feat: Implement apply_url persistence and related tests for ATS integrations"), Task 04.1 committed and pushed there, matching `origin/main` (`0 0`); working tree was clean. Task 04.2 was subsequently reviewed, approved, committed and pushed in `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` ("fix: preserve existing apply_url on ingestion and sync docs for task 04.2", 2026-12-26T20:19:02+05:30), which is the latest commit/current HEAD. Task 04.3 is documentation-only: no tests were run or code changed in Task 04.3. Task 05 (Indeed/Naukri/Hirect feasibility and supported connectors) is ready for planning, not implemented.
 
 | Test | Result | Notes |
 |---|---|---|
@@ -28,12 +28,12 @@ Actual repository state at start of Task 04.2: branch `main`, latest commit `d0b
 | ATS pipeline tests | Passed - 11/11 | Assertions include apply_url insert + repeated-ingestion v1 -> v2 update preserving status; mocked sources/temp SQLite |
 | App entry point tests | Passed - 3/3 | Unchanged from Task 03 |
 | Python compile check | Passed | 28 relevant files; exit code 0 |
-| Controlled live read-only ATS diagnostic dry-run | Completed in Task 04.1 - 0 accepted (exit 0) | Not rerun in Task 04.2; actual ATS APIs, one verified board per provider, real DB read-only; 148 fetched/normalized; rejection reasons/samples/low-match details recorded |
+| Controlled live read-only ATS diagnostic dry-run | Completed in Task 04.1 - 0 accepted (exit 0) | Not rerun in Task 04.2 or Task 04.3; actual ATS APIs, one verified board per provider, real DB read-only; 148 fetched/normalized; rejection reasons/samples/low-match details recorded |
 | Database read-only verification | Passed | Baseline unchanged through Task 04.2: SHA-256 `1dcfea3b...`, size 40960, mtime_ns 1798274898368450200, 6 rows, tables `jobs` + `sqlite_sequence` |
 | Normal live save run (`app.py`) | Not run | Would write/migrate real SQLite; requires PM approval |
 | `cleanup_jobs.py` | Not run | Prohibited |
 
-## Task 04.2 Automated Test Execution Record
+## Task 04.2 Automated Test Execution Record (committed and pushed in 3a5d096)
 
 Date: 2026-12-26  
 Command: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v`  
@@ -74,7 +74,19 @@ Existing regression coverage retained and passing: `test_save_job_persists_and_u
 
 Task 04.2 did not run live network calls, normal save mode, `cleanup_jobs.py` or real DB migration, and did not modify `database/jobs.db` (size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`; tables `jobs`, `sqlite_sequence`; 6 rows; still no `apply_url` column or `companies` table).
 
-Git state at start of Task 04.2: branch `main`; HEAD `d0be00759a317791351dc03955b2e33800caa4df`; Task 04.1 committed and pushed; matching `origin/main` (`0 0`). Task 04.2 changes remain uncommitted, not pushed and not complete pending Product Manager review.
+Git state at start of Task 04.2: branch `main`; HEAD `d0be00759a317791351dc03955b2e33800caa4df`; Task 04.1 committed and pushed; matching `origin/main` (`0 0`). Task 04.2 changes were uncommitted during implementation; after Product Manager review and approval they were committed and pushed in `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` ("fix: preserve existing apply_url on ingestion and sync docs for task 04.2", 2026-12-26T20:19:02+05:30), which is the current HEAD matching `origin/main`. Task 05 is ready for planning, not implemented.
+
+## Task 04.3 Documentation-Only Verification
+
+Task 04.3 corrected documentation status references after the Task 04.2 commit. It did not modify application code, tests, database files, matcher/location rules or schema, and it did not run live network calls, ingestion, cleanup, tests or database migration.
+
+Verification performed:
+- Documentation consistency review across `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md`, `docs/ARCHITECTURE.md`.
+- `git diff --check`
+- `git status --short --branch --untracked-files=all`
+- `git diff`
+
+Latest executed test result remains Task 04.2: `Ran 115 tests in 4.110s` - `OK` (exit code 0), compile exit code 0. No test results are claimed for Task 04.3. No commit or push was performed for Task 04.3; the documentation changes remain uncommitted pending Product Manager review.
 
 ## Task 04.1 Automated Test Execution Record (committed and pushed in d0be007)
 
@@ -226,9 +238,10 @@ Task 02 (historical initial delivery, commit `20bd097`): 43 mocked tests passed;
 
 Task 01 (historical): 20 matcher regression tests passed; backup created at `database/backups/jobs_20261226_141818.db`; id=6 Full Stack Manager recalculated from 70/Good Match to 0/Not Relevant; all 6 rows preserved. `cleanup_jobs.py` has not been run since Task 01.
 
-## Not Executed in Task 04 / Task 04.1 / Task 04.2
+## Not Executed in Task 04 / Task 04.1 / Task 04.2 / Task 04.3
 
-- Normal live `app.py` save run against real SQLite (no migration to `companies` or `apply_url`, no live inserts/updates/apply_url persistence/registry timestamps). Task 04.2 did not run any live network calls either.
+- Normal live `app.py` save run against real SQLite (no migration to `companies` or `apply_url`, no live inserts/updates/apply_url persistence/registry timestamps). Task 04.2 and Task 04.3 did not run any live network calls.
+- Tests in Task 04.3 (documentation-only changes; latest actual test run was Task 04.2's 115 tests).
 - `cleanup_jobs.py`.
 - Automated tests with live network calls (all mocked).
 - Live acceptance of any ATS job (Task 04 and Task 04.1 diagnostics accepted 0), so live apply_url persistence/duplicate/update/registry-status paths were not exercised.

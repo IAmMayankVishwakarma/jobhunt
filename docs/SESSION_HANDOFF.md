@@ -1,25 +1,25 @@
 # SESSION HANDOFF
 
-Last Updated: 2026-12-26 (Task 04.2)
+Last Updated: 2026-12-26 (Task 04.3)
 
 ## Current Objective
-Task 04.2: Preserve Existing Apply URLs + Final Documentation Sync - implemented and verified locally with mocked regression tests and compile check. **Status: UNCOMMITTED, NOT pushed and NOT complete; awaiting Product Manager review before any commit/push or further work.**
+Task 04.3: Correct Documentation After Task 04.2 Commit - documentation-only synchronization across the six documentation files. **Status: documentation corrections applied locally and uncommitted; awaiting Product Manager review before any commit/push or further work.**
 
-Latest committed task: Task 04.1 (Apply URL Persistence + Documentation Correction) committed and pushed in `d0be007`. Task 04 (Company Career Pages + ATS Integrations) was committed and pushed in `753ec71`. Next development task after PM approval: Task 05 - Indeed, Naukri and Hirect integration feasibility and supported connectors (not started).
+Task 04.2 (Preserve Existing Apply URLs + Final Documentation Sync) was reviewed and approved by the Product Manager and is **committed and pushed in `3a5d096`**. Task 04.1 was committed and pushed in `d0be007`. Task 04 was committed and pushed in `753ec71`. Next roadmap item: Task 05 - Indeed, Naukri and Hirect integration feasibility and supported connectors is ready for planning; not implemented.
 
 ## Git Status (actual, verified 2026-12-26)
 
 - Branch: `main`
-- Latest commit (HEAD): `d0be00759a317791351dc03955b2e33800caa4df` ("feat: Implement apply_url persistence and related tests for ATS integrations", authored 2026-12-26T19:59:16+05:30)
-- Task 04.1 is committed and pushed in `d0be007`; `git rev-list --left-right --count origin/main...HEAD` returned `0 0` (HEAD matches `origin/main`).
-- The working tree was clean at the beginning of Task 04.2.
-- Task 04.2 changes are **not committed and not pushed**. No commit or push was performed.
-- Working tree at end of Task 04.2 (`git status --short --untracked-files=all`):
-  - Modified: `database/db.py`, `tests/test_database.py`, `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md`
-  - No new repository files were created in Task 04.2.
-  - `docs/ARCHITECTURE.md` was not modified in Task 04.2.
+- Latest commit (HEAD): `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` ("fix: preserve existing apply_url on ingestion and sync docs for task 04.2", authored 2026-12-26T20:19:02+05:30)
+- Task 04.2 is committed and pushed in `3a5d096`; `git rev-list --left-right --count origin/main...HEAD` returned `0 0` (HEAD matches `origin/main`).
+- The working tree was clean at the beginning of Task 04.3.
+- Task 04.3 documentation corrections are **not committed and not pushed**. No commit or push was performed.
+- Working tree after Task 04.3 documentation edits (`git status --short --untracked-files=all`):
+  - Modified: `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md`, `docs/ARCHITECTURE.md`
+  - No application code, test files, database files or other files were modified.
+  - No new repository files were created in Task 04.3.
 
-## Task 04.2 Changes (uncommitted, pending Product Manager review)
+## Task 04.2 Changes (committed and pushed in 3a5d096)
 
 1. **UPSERT preservation (`database/db.py`, `save_job_with_status()`)**:
    - Changed the `ON CONFLICT(external_id) DO UPDATE SET` expression from `apply_url = excluded.apply_url` to:
@@ -52,7 +52,7 @@ Latest committed task: Task 04.1 (Apply URL Persistence + Documentation Correcti
    - Existing `test_save_job_persists_and_updates_apply_url_without_resetting_status` still passes (non-empty v1 -> v2 update and status preservation).
 
 3. **Documentation (Task 04.2)**:
-   - Updated `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md` to actual Git state: latest commit `d0be007`, Task 04.1 committed/pushed there, Task 04.2 current/uncommitted/pending review, 115 tests, compile exit 0, real DB unchanged.
+   - At implementation time updated `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md` with the then-current Git state: latest commit at that time `d0be007`, Task 04.1 committed/pushed there, Task 04.2 uncommitted/pending review. Task 04.2 was later approved by the Product Manager and committed and pushed in `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a`. Task 04.3 corrects the status references across the six documentation files (including `docs/ARCHITECTURE.md`).
 
 ## Last Recorded Commands and Actual Results (Task 04.2)
 
@@ -76,14 +76,22 @@ Compile check:
 ```
 Exit code 0, no errors (28 files).
 
-Git verification: branch `main`; HEAD `d0be00759a317791351dc03955b2e33800caa4df`; `git rev-list --left-right --count origin/main...HEAD` -> `0 0`; Task 04.1 committed/pushed; Task 04.2 modifications listed above are uncommitted.
+Git verification during Task 04.2 implementation: branch `main`; HEAD then was `d0be00759a317791351dc03955b2e33800caa4df`; Task 04.1 committed/pushed; Task 04.2 modifications were uncommitted at that time. After Product Manager review and approval, Task 04.2 was committed and pushed in `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` ("fix: preserve existing apply_url on ingestion and sync docs for task 04.2", 2026-12-26T20:19:02+05:30), which is the current HEAD matching `origin/main` (`0 0`).
 
 Real database read-only check after code/test edits (and no writes from Task 04.2 work):
 - `database/jobs.db` size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`
 - Tables: `jobs`, `sqlite_sequence`; 6 job rows, all `match_score=0`, `match_category='Not Relevant'`, `status='discovered'`
 - No `apply_url` column and no `companies` table yet (normal save-mode migration has never run)
 
-Not performed in Task 04.2: live network calls, normal save mode, `cleanup_jobs.py`, real DB migration, commit, push. No threshold/location-rule/status changes.
+Not performed during Task 04.2 implementation: live network calls, normal save mode, `cleanup_jobs.py`, real DB migration or commit/push. The reviewed and approved Task 04.2 changes were later committed and pushed in `3a5d096`. No threshold/location-rule/status changes.
+
+## Current Task 04.3 - Correct Documentation After Task 04.2 Commit (documentation-only; uncommitted)
+
+- Marked Task 04.2 as committed and pushed in `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a` and removed all claims that Task 04.2 is uncommitted or awaiting Product Manager review.
+- Updated latest-commit references to `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a`, preserved historical Task 04/04.1/04.2 records, technical details, test results and known limitations, and marked Task 05 (Indeed, Naukri, Hirect feasibility and supported connectors) as ready for planning but not implemented.
+- Synchronized the same state across `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md` and `docs/ARCHITECTURE.md` (including documenting the Task 04.2 `apply_url` UPSERT preservation semantics).
+- No application code, test files, database files, matching/location rules, live network calls, ingestion or cleanup were changed/run in Task 04.3. No tests were executed in Task 04.3; the latest executed results remain Task 04.2's `Ran 115 tests in 4.110s` / `OK` (exit 0) and compile exit 0.
+- Verification run for Task 04.3: documentation consistency review, `git diff --check`, `git status --short --branch --untracked-files=all`, `git diff` (documentation-only changes; no commit/push).
 
 ## Prior Task 04.1 Summary (committed and pushed in d0be007)
 
@@ -116,6 +124,7 @@ Not performed in Task 04.2: live network calls, normal save mode, `cleanup_jobs.
 - Task 03 (commit `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`, docs sync `0518cb3f`): unified ingestion pipeline, normalization, location validation, single common matcher, deduplication, insert/update DB reporting, safe dry-run, 81 mocked tests passing, one controlled live dry-run (25 fetched, accepted 0), DB unchanged.
 - Task 04 (commit `753ec71b620816573793d0eb21363d86d9153855`): company registry + verified seeds, Greenhouse/Lever/Ashby connectors, ATS pipeline integration, 112 mocked tests, controlled live read-only smoke (148 fetched, 0 accepted), DB unchanged.
 - Task 04.1 (commit `d0be00759a317791351dc03955b2e33800caa4df`): `apply_url` normalization + migration-safe column + insert/update persistence, 114 mocked tests, controlled read-only diagnostic dry-run, docs correction.
+- Task 04.2 (commit `3a5d09626fb9a96719c7aacfa46af2cb9396ea6a`): `apply_url` UPSERT preservation (`COALESCE(NULLIF(excluded.apply_url, ''), jobs.apply_url, '')`) so non-empty updates and empty/missing incoming values preserve the stored apply URL without resetting status; regression test added (115 mocked tests), docs sync; reviewed/approved and committed/pushed.
 
 ## Current Problem / Remaining Risks
 - **Known live relevance/coverage issue:** Task 04.1 diagnostic live dry-run fetched 148 jobs and accepted 0: `ambiguous_remote_location` 77 (all review required), `outside_target_locations` 69, and 2 eligible-location jobs scored 0 (`Not Relevant`, below threshold 70). Task 03/04 also accepted 0. Current location rules (Nagpur/Pune/Hyderabad on-site or explicit India remote) and strict matcher/threshold 70 yield no accepted jobs from these sources so far. Needs Product Manager-guided investigation; threshold/location rules were intentionally not changed.
@@ -123,15 +132,15 @@ Not performed in Task 04.2: live network calls, normal save mode, `cleanup_jobs.
 - Real DB remains on pre-migration schema (no `apply_url` column, no `companies` table); next normal save run `initialize_database()` will add `apply_url` (empty backfill) and create/seed `companies`. No normal `app.py` save run and no `cleanup_jobs.py` executed.
 - ATS raw `skills` are generally empty; ATS-specific fields (department/team/workplace/timestamps) are not persisted; only the 15 common fields (including `apply_url`) are stored in `jobs`. Lever pagination capped at 20 pages × 50. Only 3 verified boards seeded; no discovery automation.
 - For Greenhouse/Lever/Ashby, connectors use the provider payload's explicit apply URL when present and fall back to the source-provided job URL otherwise; normalization does not add any further fallback and never constructs/fabricates URLs. Youth4work/Remotive normalize to empty apply_url on their current payloads. Future ingestions that omit apply_url now preserve the previously stored apply_url instead of clearing it.
-- Experience filtering (P1) remains open. Dashboard, Indeed/Naukri/Hirect, resume/profile and assisted automation are not implemented.
-- Task 04.2 changes uncommitted, not pushed and not complete; awaiting PM review. Existing 6 DB jobs remain all score 0 / Not Relevant / discovered.
+- Experience filtering (P1) remains open. Task 05 (Indeed/Naukri/Hirect feasibility and connectors) is ready for planning but not implemented; dashboard, resume/profile and assisted automation are not implemented.
+- Task 04.2 is committed and pushed in `3a5d096` and approved by the Product Manager. Task 04.3 documentation corrections are uncommitted and await Product Manager review. Existing 6 DB jobs remain all score 0 / Not Relevant / discovered.
 
 ## Next Exact Step
-Wait for Product Manager review of Task 04.2 and approval to commit/push. **Do not commit or push without explicit approval. Do not start Task 05 or normal save-mode execution until instructed.** If PM requests fixes, address them before any commit.
+Wait for Product Manager review of Task 04.3 documentation corrections. **Do not commit or push without explicit approval. Task 05 is ready for planning, not implemented; do not start implementation or normal save-mode execution until instructed.** If PM requests fixes, address them before any commit.
 
 ## Do Not Repeat
-- Do not commit or push Task 04.2 changes or docs without explicit Product Manager approval.
-- Do not claim Task 04.2 is complete, committed or pushed before Product Manager review.
+- Do not commit or push Task 04.3 documentation corrections without explicit Product Manager approval. Task 04.2 is already committed and pushed in `3a5d096`.
+- Do not claim Task 04.3 documentation corrections are committed or pushed; they remain uncommitted until approved.
 - Do not run normal live save mode against real SQLite, do not run `cleanup_jobs.py`, and do not delete/reset the database or registry records without approval. A save-mode run will migrate `database/jobs.db` by adding `apply_url` and creating/seeding `companies`.
 - Do not make live API calls inside automated tests; keep tests mocked.
 - Do not alter matcher scoring/threshold 70, location eligibility rules, shared HTTP retry policy or existing source endpoints unless explicitly assigned.
