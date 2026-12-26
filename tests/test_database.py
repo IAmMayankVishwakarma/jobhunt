@@ -117,6 +117,66 @@ class DatabaseInterfaceTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_repeated_saves_preserve_apply_url_when_incoming_is_empty_or_missing(self):
+        db.initialize_database()
+
+        job = self._sample_job("greenhouse_202")
+        job["apply_url"] = "https://boards.test/apply-v1"
+        self.assertEqual(db.save_job_with_status(job), "inserted")
+
+        conn = db.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT apply_url, status FROM jobs WHERE external_id = ?",
+                ("greenhouse_202",),
+            ).fetchone()
+            self.assertEqual(row["apply_url"], "https://boards.test/apply-v1")
+            self.assertEqual(row["status"], "discovered")
+            conn.execute(
+                "UPDATE jobs SET status = 'applied' WHERE external_id = ?",
+                ("greenhouse_202",),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        updated = dict(job)
+        updated["apply_url"] = "https://boards.test/apply-v2"
+        self.assertEqual(db.save_job_with_status(updated), "updated")
+
+        empty = dict(updated)
+        empty["apply_url"] = ""
+        self.assertEqual(db.save_job_with_status(empty), "updated")
+
+        missing = dict(updated)
+        missing.pop("apply_url")
+        self.assertEqual(db.save_job_with_status(missing), "updated")
+
+        conn = db.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT apply_url, status FROM jobs WHERE external_id = ?",
+                ("greenhouse_202",),
+            ).fetchone()
+            self.assertEqual(row["apply_url"], "https://boards.test/apply-v2")
+            self.assertEqual(row["status"], "applied")
+        finally:
+            conn.close()
+
+        new_job = self._sample_job("greenhouse_203")
+        new_job.pop("apply_url")
+        self.assertEqual(db.save_job_with_status(new_job), "inserted")
+
+        conn = db.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT apply_url FROM jobs WHERE external_id = ?",
+                ("greenhouse_203",),
+            ).fetchone()
+            self.assertEqual(row["apply_url"], "")
+        finally:
+            conn.close()
+
     def test_fetch_existing_jobs_is_read_only_and_does_not_create_database(self):
         missing_path = os.path.join(self.tempdir.name, "missing.db")
         with patch.object(db, "DATABASE_PATH", missing_path):

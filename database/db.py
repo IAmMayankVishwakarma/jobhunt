@@ -578,7 +578,11 @@ def save_job_with_status(job):
                 description = excluded.description,
                 skills = excluded.skills,
                 job_url = excluded.job_url,
-                apply_url = excluded.apply_url,
+                apply_url = COALESCE(
+                    NULLIF(excluded.apply_url, ''),
+                    jobs.apply_url,
+                    ''
+                ),
                 experience_required = excluded.experience_required,
                 employment_type = excluded.employment_type,
                 salary = excluded.salary,

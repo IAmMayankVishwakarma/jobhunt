@@ -1,30 +1,33 @@
 # PROJECT STATUS
 
-Last Updated: 2026-12-26 (Task 04.1)
+Last Updated: 2026-12-26 (Task 04.2)
 
 ## Overall Status
 
-Project Stage: Initial Development. Task 01 (Matching Engine Stabilization), Task 02 (API Reliability and Error Logging), Task 02.1 (Retry-After correction and controlled live smoke test), Task 03 (Unified Job Ingestion Pipeline) and Task 04 (Company Career Pages + ATS Integrations) are committed and pushed.
+Project Stage: Initial Development. Task 01 (Matching Engine Stabilization), Task 02 (API Reliability and Error Logging), Task 02.1 (Retry-After correction and controlled live smoke test), Task 03 (Unified Job Ingestion Pipeline), Task 04 (Company Career Pages + ATS Integrations) and Task 04.1 (Apply URL Persistence + Documentation Correction) are committed and pushed.
 
-Actual repository state at the start of Task 04.1:
+Actual repository state at the start of Task 04.2:
 - Branch: `main`
-- Latest commit (HEAD): `753ec71b620816573793d0eb21363d86d9153855` ("task 4 completed", 2026-12-26T19:45:12+05:30)
-- Task 04 was committed and pushed in `753ec71`.
+- Latest commit (HEAD): `d0be00759a317791351dc03955b2e33800caa4df` ("feat: Implement apply_url persistence and related tests for ATS integrations", authored 2026-12-26T19:59:16+05:30)
+- Task 04.1 was committed and pushed in `d0be007`; Task 04 was committed and pushed in `753ec71`.
 - Tracking matches `origin/main` (`git rev-list --left-right --count origin/main...HEAD` returned `0 0`).
-- The working tree was clean at the beginning of Task 04.1.
+- The working tree was clean at the beginning of Task 04.2.
 
-**Task 04.1: Apply URL Persistence + Documentation Correction is the current task. It is implemented and verified locally but NOT committed or pushed; awaiting Product Manager review.**
+**Task 04.2: Preserve Existing Apply URLs + Final Documentation Sync is the current task. It is implemented and verified locally, but NOT committed, NOT pushed and NOT complete pending Product Manager review.**
 
-Current automated suite result (Task 04.1): **114 mocked tests pass** (`Ran 114 tests in 2.803s`, `OK`, exit code 0), 2 more than Task 04's 112. Compile check (`py_compile`, 28 relevant files) exit code 0.
+Current automated suite result (Task 04.2): **115 mocked tests pass** (`Ran 115 tests in 4.110s`, `OK`, exit code 0), 1 more than Task 04.1's 114. Compile check (`py_compile`, 28 relevant files) exit code 0.
 
-Latest controlled Task 04.1 read-only ATS diagnostic dry-run (2026-12-26, one verified board per provider, actual network calls, real DB read-only, Youth4work/Remotive stubbed, write functions guarded):
+Task 04.2 change: `save_job_with_status()` now upserts `apply_url = COALESCE(NULLIF(excluded.apply_url, ''), jobs.apply_url, '')`. A non-empty incoming `apply_url` updates the stored value; an empty or missing incoming `apply_url` preserves the existing stored value; new jobs without `apply_url` still store `""`. `status` and all other job fields/matching logic are unchanged.
+
+No live network run or save run was performed in Task 04.2 (not requested). Real `database/jobs.db` remains unchanged (size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, tables `jobs` + `sqlite_sequence`, 6 rows, still pre-migration without `apply_url` column or `companies` table).
+
+Latest controlled read-only ATS diagnostic dry-run (Task 04.1, 2026-12-26, one verified board per provider, actual network calls, real DB read-only, Youth4work/Remotive stubbed, write functions guarded):
 - Fetched/normalized: Groww/Greenhouse 8, Meesho/Lever 63, Supabase/Ashby 77 = 148; invalid 0.
 - Location rejected: 146 (`ambiguous_remote_location`: 77, all flagged review required; `outside_target_locations`: 69).
 - Eligible location: 2; low-match rejected: 2 (both Meesho/Lever, score 0, `Not Relevant`); duplicate 0; accepted 0; would insert/update 0/0; source errors none; all 3 company fetches `ok`.
-- Real `database/jobs.db` unchanged (same size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, same 6 rows). The real DB still has the pre-migration schema (no `companies` table and no `apply_url` column because normal save mode has not been run).
 - Because accepted = 0, live insert/update/apply_url persistence/registry-write paths were not exercised live; they are covered by mocked/temp-SQLite tests.
 
-Known issue carried forward: live dry-runs (Task 03, Task 04, Task 04.1) have fetched jobs but accepted 0 under the current location eligibility and strict matcher/threshold 70. Actual job relevance and source coverage still need Product Manager-guided investigation. Location rules and threshold were not changed in Task 04 or Task 04.1.
+Known issue carried forward: live dry-runs (Task 03, Task 04, Task 04.1) have fetched jobs but accepted 0 under the current location eligibility and strict matcher/threshold 70. Actual job relevance and source coverage still need Product Manager-guided investigation. Location rules and threshold were not changed in Task 04, Task 04.1 or Task 04.2.
 
 ## Next Roadmap
 - **Task 05:** Indeed, Naukri and Hirect integration feasibility and supported connectors.
@@ -32,13 +35,13 @@ Known issue carried forward: live dry-runs (Task 03, Task 04, Task 04.1) have fe
 - **Task 07:** Resume/profile and application tracking.
 - **Task 08:** Assisted application automation with user approval before final submission.
 
-Task 04.1 awaits Product Manager review before any commit/push or start of Task 05.
+Task 04.2 awaits Product Manager review and approval before any commit/push or start of Task 05.
 
 ## Implemented Components
 
 | Component | Status | Notes |
 |---|---|---|
-| SQLite database | Implemented (extended Task 04.1) | Task 04 `companies` registry retained; Task 04.1 adds migration-safe `apply_url` column to `jobs` via `PRAGMA table_info` + `ALTER TABLE`; existing rows keep data/status with empty `apply_url`; 8 database tests pass |
+| SQLite database | Implemented (extended Task 04.2) | Task 04 `companies` registry retained; Task 04.1 migration-safe `apply_url` column on `jobs` via `PRAGMA table_info` + `ALTER TABLE`; Task 04.2 UPSERT preserves non-empty update and existing value on empty/missing incoming `apply_url`; 9 database tests pass |
 | HTTP reliability layer | Implemented | `sources/http_client.py`: bounded exponential backoff; Retry-After policy unchanged; retries 429/500/502/503/504 and connection/timeout errors; shared by all ATS connectors; 20 tests pass |
 | Centralized logging | Implemented | `logging_config.py`: console + rotating file handler `logs/jobhunt.log`; 1 test passes |
 | Youth4work API | Implemented | Existing connector unchanged; uses shared HTTP helper; 5 mocked reliability tests pass (inside 9 source tests) |
@@ -52,26 +55,43 @@ Task 04.1 awaits Product Manager review before any commit/push or start of Task 
 | Location eligibility | Implemented | `engine/location_eligibility.py` unchanged: Nagpur/Pune/Hyderabad on-site; explicit India remote; missing/Worldwide/ambiguous rejected (ambiguous flagged review); 8 tests pass |
 | Duplicate handling | Implemented | `engine/deduplication.py` unchanged; normalized URL or conservative company+title+location triple; same external ID updates; cross-source duplicate and repeated-run update tests pass |
 | Job matcher | Implemented | `engine/job_matcher.py` unchanged: threshold `70` unchanged; all ATS jobs scored only through `calculate_match_score(title, description, skills)`; 20 tests pass |
-| Job storage | Implemented (extended Task 04.1) | `save_job_with_status()` inserts/updates `apply_url`; repeated ingestion updates `apply_url` without resetting `status`; existing job data preserved; 8 database tests pass |
+| Job storage | Implemented (extended Task 04.2) | `save_job_with_status()` inserts `apply_url`; on conflict, non-empty incoming `apply_url` updates it and empty/missing incoming `apply_url` preserves the stored value (`COALESCE(NULLIF(excluded.apply_url, ''), jobs.apply_url, '')`); repeated ingestion never resets `status`; 9 database tests pass |
 | Company careers pages | Implemented for 3 verified boards | Registry + ATS connectors; no careers-page scraping; not a generic discovery engine |
 | Indeed / Naukri / Hirect connectors | Planned | Task 05 integration feasibility and supported connectors |
 | Dashboard | Planned | Task 06; not implemented/verified |
 | Resume/profile and application tracking | Planned | Task 07 |
 | Assisted application automation | Planned | Task 08; user approval required before final submission |
 
-## Completed in Task 04.1 (uncommitted, awaiting Product Manager review)
+## Current Task 04.2 (uncommitted, pending Product Manager review)
+
+1. Updated `database/db.py` UPSERT in `save_job_with_status()`: `apply_url = COALESCE(NULLIF(excluded.apply_url, ''), jobs.apply_url, '')`.
+   - Incoming non-empty `apply_url` updates the stored value.
+   - Incoming empty `""` or missing/`None` `apply_url` preserves the existing stored value.
+   - New jobs without `apply_url` still store `""` through the insert parameter `job.get("apply_url") or ""`.
+   - `status` remains excluded from the `ON CONFLICT ... DO UPDATE SET` clause; no other job fields or matching logic changed.
+2. Added regression test `tests/test_database.py::DatabaseInterfaceTests.test_repeated_saves_preserve_apply_url_when_incoming_is_empty_or_missing` (database tests now 9; total suite now 115):
+   - Insert with `apply_url` v1.
+   - Re-save same job with `apply_url` v2; DB stores v2.
+   - Re-save same job with empty `apply_url` `""`; DB still stores v2.
+   - Re-save same job without `apply_url` key; DB still stores v2.
+   - Existing `status='applied'` remains `applied` throughout.
+   - New job without `apply_url` stores `""`.
+3. Full mocked suite: **115 tests pass** (`Ran 115 tests in 4.110s`, `OK`, exit code 0). Compile check (28 files): exit code 0.
+4. Updated `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/TESTING.md` with actual Git state and Task 04.2 verification. No commit or push performed; Task 04.2 is not complete until Product Manager review.
+
+## Completed in Task 04.1 (committed and pushed in d0be007)
 
 1. Added `apply_url` to `COMMON_JOB_FIELDS` in `engine/job_normalization.py` (now 15 fields, fixed order with `apply_url` after `job_url`).
 2. Normalization preserves `apply_url`/`applyUrl` from Greenhouse, Lever and Ashby payloads; for Youth4work/Remotive or any source without a separate apply URL the value is empty unless the payload provides one. No fallback to `job_url` is added, so application URLs are not fabricated.
 3. Added `apply_url TEXT DEFAULT ''` to the `jobs` table definition and migration-safe backfill in `database/db.py`: `initialize_database()` checks `PRAGMA table_info(jobs)` and executes `ALTER TABLE jobs ADD COLUMN apply_url TEXT DEFAULT ''` only when missing. Existing job rows/fields/statuses are preserved and get an empty `apply_url`.
-4. Updated `save_job_with_status()` insert and `ON CONFLICT(external_id) DO UPDATE` clauses to insert/update `apply_url`; `status` is not included in the update clause, so repeated ingestion changes `apply_url` without resetting application status.
+4. Updated `save_job_with_status()` insert and `ON CONFLICT(external_id) DO UPDATE` clauses to include `apply_url`; `status` is not included in the update clause, so repeated ingestion changes `apply_url` without resetting application status. (Task 04.2 further refines the update expression to preserve existing `apply_url` when incoming is empty/missing.)
 5. Added/updated tests:
    - `tests/test_job_normalization.py` (+1, now 7): apply_url assertions for all three ATS providers, empty for Youth4work/Remotive without payload apply URL, and no fabrication when payload omits apply_url.
-   - `tests/test_database.py` (+1, now 8): apply_url insert persistence, repeated save/update changes apply_url while preserving `status='applied'`; legacy DB without `apply_url` migrates with empty backfill and preserves existing row/status.
+   - `tests/test_database.py` (+1, then 8): apply_url insert persistence, repeated save/update changes apply_url while preserving `status='applied'`; legacy DB without `apply_url` migrates with empty backfill and preserves existing row/status.
    - `tests/test_ats_pipeline.py`: all-provider integration asserts inserted `apply_url` for Greenhouse/Lever/Ashby; repeated ingestion test asserts updated apply_url and preserved status; existing tests unchanged in count (11).
-6. Full mocked suite: 114 tests pass (`Ran 114 tests in 2.803s`, `OK`, exit 0); compile check exit 0.
+6. Full mocked suite at Task 04.1: 114 tests pass (`Ran 114 tests in 2.803s`, `OK`, exit 0); compile check exit 0.
 7. Controlled live read-only diagnostic dry-run: 148 fetched/normalized; 0 accepted; rejection reasons `ambiguous_remote_location` 77 and `outside_target_locations` 69; 2 low-match rejected with score 0; samples and low-match details recorded in `docs/SESSION_HANDOFF.md`; real DB byte/mtime/hash unchanged.
-8. Updated documentation (Task 04.1): `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, plus synchronized `docs/ARCHITECTURE.md` and `docs/TESTING.md` for apply_url/15-field/114-test accuracy. No commit or push performed.
+8. Committed and pushed in `d0be00759a317791351dc03955b2e33800caa4df`; latest commit on `main`, matching `origin/main`.
 
 ## Completed in Task 04 (committed and pushed in 753ec71)
 
@@ -82,7 +102,7 @@ Task 04.1 awaits Product Manager review before any commit/push or start of Task 
 5. Extended `engine/pipeline.py` for active registry companies, per-company/provider/source failure isolation, one fetch per board per run, request spacing, company-board reporting, save-mode status updates and strictly read-only dry-run.
 6. Added `tests/test_ats_sources.py` (14), `tests/test_ats_pipeline.py` (11), extended `tests/test_database.py` (+4) and `tests/test_job_normalization.py` (+2), isolated `tests/test_pipeline.py` helpers. Task 04 suite: 112 tests pass; compile exit 0.
 7. Task 04 controlled live read-only ATS smoke (2026-12-26): 8/63/77 fetched = 148 normalized; 146 location-rejected (77 ambiguous review), 2 low-match rejected, 0 accepted; real DB unchanged (same SHA-256, 6 rows).
-8. Task 04 committed and pushed in `753ec71b620816573793d0eb21363d86d9153855` ("task 4 completed"); latest commit on `main`, matching `origin/main`.
+8. Task 04 committed and pushed in `753ec71b620816573793d0eb21363d86d9153855` ("task 4 completed"); latest commit on `main` at that time, matching `origin/main`.
 
 ## Completed in Task 03 (committed in 06800c34)
 
@@ -113,20 +133,20 @@ Task 04.1 awaits Product Manager review before any commit/push or start of Task 
 
 ## Known Issues / Remaining Work
 
-1. **Live relevance/coverage issue (ongoing):** Task 04.1 controlled ATS diagnostic dry-run fetched 148 jobs but accepted 0: 146 location-rejected (`ambiguous_remote_location` 77, all flagged review required; `outside_target_locations` 69) and 2 passed location but scored 0 (below threshold 70, `Not Relevant`). Task 03 accepted 0 of 25 fetched. Actual job relevance, location rule strictness and source coverage need Product Manager-guided investigation; Task 04.1 did not change threshold or location rules.
-2. Live Task 04.1 dry-run did not exercise real insert/update/apply_url persistence/registry-status writes because accepted = 0. Those paths are verified only by mocked/temp-SQLite tests. No live save run has been executed.
+1. **Live relevance/coverage issue (ongoing):** Task 04.1 controlled ATS diagnostic dry-run fetched 148 jobs but accepted 0: 146 location-rejected (`ambiguous_remote_location` 77, all flagged review required; `outside_target_locations` 69) and 2 passed location but scored 0 (below threshold 70, `Not Relevant`). Task 03 accepted 0 of 25 fetched. Actual job relevance, location rule strictness and source coverage need Product Manager-guided investigation; Task 04.2 did not change threshold or location rules.
+2. Live Task 04.1 dry-run did not exercise real insert/update/apply_url persistence/registry-status writes because accepted = 0. Those paths, including the Task 04.2 preserve-existing-apply_url UPSERT behaviour, are verified only by mocked/temp-SQLite tests. No live save run has been executed.
 3. Real `database/jobs.db` still has the pre-migration schema (no `apply_url` column, no `companies` table). The next normal save-mode startup will run `initialize_database()`, which adds `apply_url` (existing rows backfilled empty) and creates/seeds `companies`. Dry-run remains read-only and works before migration via in-memory verified seeds.
 4. Normal live `app.py` save run has not been executed against the real database; requires Product Manager approval. `cleanup_jobs.py` was not run.
 5. Only 3 verified ATS boards exist in the registry. There is no company discovery/auto-discovery; each additional company must be manually verified (official careers page + real ATS board ID) before adding via registry functions.
 6. ATS raw payloads often lack structured skills (connectors set `skills` empty unless tags/fields exist); matching for ATS relies on title + description + skills. ATS-specific fields such as department/team/workplace type/timestamps are extracted into raw candidates but only the 15 common fields (including `apply_url`) are persisted in `jobs`.
 7. Lever pagination is capped at 20 pages × 50 = 1000 postings per board and stops on empty/short/duplicate pages. Greenhouse and Ashby connectors make one board request per run (no pagination).
-8. Task 04.1 code/test/doc edits are uncommitted; no commit/push performed. Task 04 is committed/pushed in `753ec71`.
+8. Task 04.2 code/test/doc edits are uncommitted and pending Product Manager review; no commit/push performed. Task 04.1 is committed/pushed in `d0be007`.
 9. Existing stored jobs remain 6 rows, all score 0 / Not Relevant / status discovered, unchanged.
 10. Roadmap not yet implemented: Task 05 Indeed/Naukri/Hirect feasibility and connectors; Task 06 dashboard; Task 07 resume/profile and application tracking; Task 08 assisted application automation with user approval. P1 experience filtering remains open.
 
 ## Current Priority
 
-Priority 0: Product Manager review of Task 04.1 (apply_url persistence, migration, tests and diagnostics) and approval for commit/push.
+Priority 0: Product Manager review of Task 04.2 (apply_url preservation UPSERT, regression test, documentation sync) and approval for commit/push.
 
 Priority 1: Task 05 - Indeed, Naukri and Hirect integration feasibility and supported connectors.
 

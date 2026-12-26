@@ -1,6 +1,6 @@
 # TESTING REPORT
 
-Last Updated: 2026-12-26 (Task 04.1)
+Last Updated: 2026-12-26 (Task 04.2)
 
 ## Environment
 OS: Windows  
@@ -8,32 +8,75 @@ Python: 3.15.3
 Virtual Environment: venv (`D:\PROJECT\jobhunt\venv`)  
 Installed relevant packages: requests 2.34.2, beautifulsoup4 4.15.0
 
-## Test Results (latest: Task 04.1, 2026-12-26)
+## Test Results (latest: Task 04.2, 2026-12-26)
 
-Actual repository state at start of Task 04.1: branch `main`, latest commit `753ec71b620816573793d0eb21363d86d9153855` (Task 04 committed and pushed), matching `origin/main`; working tree was clean.
+Actual repository state at start of Task 04.2: branch `main`, latest commit `d0be00759a317791351dc03955b2e33800caa4df` ("feat: Implement apply_url persistence and related tests for ATS integrations"), Task 04.1 committed and pushed there, matching `origin/main` (`0 0`); working tree was clean.
 
 | Test | Result | Notes |
 |---|---|---|
-| Full automated suite (mocked) | Passed - 114/114 | 2026-12-26, unittest discovery; `Ran 114 tests in 2.803s`; no real network calls |
+| Full automated suite (mocked) | Passed - 115/115 | 2026-12-26, unittest discovery; `Ran 115 tests in 4.110s`; no real network calls |
 | Matcher regression suite | Passed - 20/20 | Unchanged scoring/threshold from Task 01 |
 | HTTP client tests | Passed - 20/20 | Unchanged Task 02.1 Retry-After policy coverage |
 | Source reliability tests | Passed - 9/9 | Youth4work 5, Remotive 4; mocked, no network |
 | Logging configuration test | Passed - 1/1 | Console and rotating file handler verified |
 | Location eligibility tests | Passed - 8/8 | Unchanged |
-| Job normalization tests | Passed - 7/7 | +1 in Task 04.1 (apply_url preservation/15 fields/no fabrication) |
+| Job normalization tests | Passed - 7/7 | Unchanged since Task 04.1 (apply_url preservation/15 fields/no fabrication) |
 | Deduplication tests | Passed - 6/6 | Unchanged from Task 03 |
-| Database interface tests | Passed - 8/8 | +1 in Task 04.1 (apply_url insert/update, status preserved, legacy migration); temp SQLite only |
+| Database interface tests | Passed - 9/9 | +1 in Task 04.2 (empty/missing incoming apply_url preserves stored value; status preserved; new job stores `""`); temp SQLite only |
 | Pipeline integration tests | Passed - 7/7 | Helpers isolate ATS registry/status writes; dry-run no-write preserved |
 | ATS source connector tests | Passed - 14/14 | Greenhouse 5, Lever 4, Ashby 5; mocked HTTP |
-| ATS pipeline tests | Passed - 11/11 | Assertions extended for apply_url insert + repeated-ingestion update preserving status; mocked sources/temp SQLite |
+| ATS pipeline tests | Passed - 11/11 | Assertions include apply_url insert + repeated-ingestion v1 -> v2 update preserving status; mocked sources/temp SQLite |
 | App entry point tests | Passed - 3/3 | Unchanged from Task 03 |
 | Python compile check | Passed | 28 relevant files; exit code 0 |
-| Controlled live read-only ATS diagnostic dry-run | Completed - 0 accepted (exit 0) | Actual ATS APIs, one verified board per provider, real DB read-only; 148 fetched/normalized; rejection reasons/samples/low-match details recorded |
-| Database read-only verification | Passed | Before and after diagnostic: identical SHA-256/mtime/size, 6 rows, tables `jobs` + `sqlite_sequence`; `db_unchanged: true` |
+| Controlled live read-only ATS diagnostic dry-run | Completed in Task 04.1 - 0 accepted (exit 0) | Not rerun in Task 04.2; actual ATS APIs, one verified board per provider, real DB read-only; 148 fetched/normalized; rejection reasons/samples/low-match details recorded |
+| Database read-only verification | Passed | Baseline unchanged through Task 04.2: SHA-256 `1dcfea3b...`, size 40960, mtime_ns 1798274898368450200, 6 rows, tables `jobs` + `sqlite_sequence` |
 | Normal live save run (`app.py`) | Not run | Would write/migrate real SQLite; requires PM approval |
 | `cleanup_jobs.py` | Not run | Prohibited |
 
-## Task 04.1 Automated Test Execution Record
+## Task 04.2 Automated Test Execution Record
+
+Date: 2026-12-26  
+Command: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v`  
+Actual Result: `Ran 115 tests in 4.110s` - `OK`  
+Exit code: 0  
+Pass/Fail: Pass
+
+New regression test result:
+```text
+test_repeated_saves_preserve_apply_url_when_incoming_is_empty_or_missing (test_database.DatabaseInterfaceTests.test_repeated_saves_preserve_apply_url_when_incoming_is_empty_or_missing) ... ok
+```
+
+Compile check command:
+```powershell
+.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py database\db.py engine\job_matcher.py engine\location_eligibility.py engine\job_normalization.py engine\deduplication.py engine\pipeline.py sources\http_client.py sources\youth4work.py sources\remotive.py sources\greenhouse.py sources\lever.py sources\ashby.py tests\test_http_client.py tests\test_sources.py tests\test_ats_sources.py tests\test_logging_config.py tests\test_job_matcher.py tests\test_location_eligibility.py tests\test_job_normalization.py tests\test_deduplication.py tests\test_database.py tests\test_pipeline.py tests\test_ats_pipeline.py tests\test_app.py
+```
+Actual Result: exit code 0, no errors (28 files).  
+Pass/Fail: Pass
+
+Test count breakdown (Task 04.2): 20 matcher + 20 HTTP client + 9 source reliability + 1 logging + 8 location + 7 normalization + 6 deduplication + 9 database + 7 pipeline + 14 ATS sources + 11 ATS pipeline + 3 app = 115.
+
+Change from Task 04.1 (114 tests): +1 test. `tests/test_database.py` grows 8 -> 9 (`test_repeated_saves_preserve_apply_url_when_incoming_is_empty_or_missing`); all other test files unchanged. Tests are mocked/temp-SQLite; no automated test makes live API calls.
+
+### Task 04.2 Required Regression Coverage and Actual Results
+
+Test: `tests/test_database.py::DatabaseInterfaceTests.test_repeated_saves_preserve_apply_url_when_incoming_is_empty_or_missing` (uses temporary SQLite; real DB untouched).
+
+| # | Required scenario | Actual assertion in test | Result |
+|---|---|---|---|
+| 1 | Insert job with apply_url v1 | Insert `greenhouse_202` with `https://boards.test/apply-v1`; result `inserted`; stored row has `apply_url` v1 and `status='discovered'` | Pass |
+| 2 | Re-ingest same job with apply_url v2; database contains v2 | Save same external ID with `https://boards.test/apply-v2`; result `updated` | Pass |
+| 3 | Re-ingest same job with empty apply_url; database still contains v2 | Save with `apply_url=""`; result `updated`; stored value remains v2 (`COALESCE(NULLIF('', ''), jobs.apply_url, '')`) | Pass |
+| 4 | Re-ingest same job without apply_url; database still contains v2 | Save with `apply_url` key removed; parameter becomes `""`; result `updated`; stored value remains v2 | Pass |
+| 5 | Existing status `applied` remains unchanged | Status set to `applied` before repeats; final assert `status='applied'` after both empty/missing saves | Pass |
+| 6 | New job with no apply_url stores empty string | Insert `greenhouse_203` without `apply_url`; result `inserted`; stored `apply_url == ""` | Pass |
+
+Existing regression coverage retained and passing: `test_save_job_persists_and_updates_apply_url_without_resetting_status` (non-empty v1 -> v2 updates, `status='applied'` preserved), migration test (`test_existing_database_migration_and_status_are_preserved`), and all earlier Task 01-04.1 tests.
+
+Task 04.2 did not run live network calls, normal save mode, `cleanup_jobs.py` or real DB migration, and did not modify `database/jobs.db` (size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`; tables `jobs`, `sqlite_sequence`; 6 rows; still no `apply_url` column or `companies` table).
+
+Git state at start of Task 04.2: branch `main`; HEAD `d0be00759a317791351dc03955b2e33800caa4df`; Task 04.1 committed and pushed; matching `origin/main` (`0 0`). Task 04.2 changes remain uncommitted, not pushed and not complete pending Product Manager review.
+
+## Task 04.1 Automated Test Execution Record (committed and pushed in d0be007)
 
 Date: 2026-12-26  
 Command: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v`  
@@ -183,9 +226,9 @@ Task 02 (historical initial delivery, commit `20bd097`): 43 mocked tests passed;
 
 Task 01 (historical): 20 matcher regression tests passed; backup created at `database/backups/jobs_20261226_141818.db`; id=6 Full Stack Manager recalculated from 70/Good Match to 0/Not Relevant; all 6 rows preserved. `cleanup_jobs.py` has not been run since Task 01.
 
-## Not Executed in Task 04 / Task 04.1
+## Not Executed in Task 04 / Task 04.1 / Task 04.2
 
-- Normal live `app.py` save run against real SQLite (no migration to `companies` or `apply_url`, no live inserts/updates/apply_url persistence/registry timestamps).
+- Normal live `app.py` save run against real SQLite (no migration to `companies` or `apply_url`, no live inserts/updates/apply_url persistence/registry timestamps). Task 04.2 did not run any live network calls either.
 - `cleanup_jobs.py`.
 - Automated tests with live network calls (all mocked).
 - Live acceptance of any ATS job (Task 04 and Task 04.1 diagnostics accepted 0), so live apply_url persistence/duplicate/update/registry-status paths were not exercised.
