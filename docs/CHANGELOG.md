@@ -1,6 +1,36 @@
 # CHANGELOG
 
-## 2026-12-26 - Task 04: Company Career Pages + ATS Integrations (Greenhouse, Lever, Ashby) - UNCOMMITTED, awaiting Product Manager review
+## 2026-12-26 - Task 04.1: Apply URL Persistence + Documentation Correction - UNCOMMITTED, awaiting Product Manager review
+
+Repository state at start of Task 04.1:
+- Branch: `main`
+- Latest commit (HEAD): `753ec71b620816573793d0eb21363d86d9153855` ("task 4 completed", 2026-12-26T19:45:12+05:30)
+- Task 04 was committed and pushed in `753ec71`; HEAD matched `origin/main` (`git rev-list --left-right --count origin/main...HEAD` -> `0 0`).
+- Working tree was clean at the beginning of Task 04.1.
+- Task 04.1 is the current task; its changes remain uncommitted and not pushed pending Product Manager review.
+
+Changed:
+- `engine/job_normalization.py`: added `apply_url` to `COMMON_JOB_FIELDS` (now 15 fields in fixed order, after `job_url`); preserves source-provided `apply_url`/`applyUrl` for Greenhouse, Lever and Ashby; no fallback to `job_url` and no fabricated URLs; Youth4work/Remotive (and other payloads without apply URL) normalize to `apply_url=""`.
+- `database/db.py`: fresh `jobs` table includes `apply_url TEXT DEFAULT ''`; migration-safe `initialize_database()` checks `PRAGMA table_info(jobs)` and runs `ALTER TABLE jobs ADD COLUMN apply_url TEXT DEFAULT ''` only when missing, preserving existing rows, fields and statuses (existing rows receive `""`); `save_job_with_status()` insert/update SQL now includes `apply_url`, while `status` remains excluded from the update clause so repeated ingestion updates apply_url without resetting application status.
+- `tests/test_job_normalization.py`: +1 test (now 7) covering ATS apply_url preservation for all three providers, empty values for Youth4work/Remotive without payload apply URL, and no fabrication when apply_url is absent.
+- `tests/test_database.py`: +1 test (now 8) covering apply_url insert persistence, repeated-save apply_url update with `status='applied'` preserved, and migration of an existing DB without `apply_url` (empty backfill, existing row/status preserved).
+- `tests/test_ats_pipeline.py`: all-provider integration now asserts inserted `apply_url` for Greenhouse/Lever/Ashby; repeated-ingestion test asserts apply_url updates v1 -> v2 while status `applied` remains; test count unchanged at 11.
+- `docs/PROJECT_STATUS.md`, `docs/SESSION_HANDOFF.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`: updated actual repository state and Task 04.1 status; also synchronized `docs/ARCHITECTURE.md` and `docs/TESTING.md` for apply_url/15 fields/114 tests.
+
+Tests and verification (actual Task 04.1 results):
+- Full mocked suite: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v` -> `Ran 114 tests in 2.803s` - `OK` (exit code 0). Breakdown: 20 matcher + 20 HTTP client + 9 sources + 1 logging + 8 location + 7 normalization + 6 dedup + 8 database + 7 pipeline + 14 ATS sources + 11 ATS pipeline + 3 app = 114.
+- Compile: `py_compile` on 28 relevant files -> exit code 0.
+- Controlled read-only diagnostic dry-run (actual ATS APIs, one verified board per provider, Youth4work/Remotive stubbed, write functions guarded; no SQLite writes): 8/63/77 = 148 fetched/normalized; 146 location-rejected (`ambiguous_remote_location` 77, all review required; `outside_target_locations` 69); 2 location-eligible low-match rejected (Meesho/Lever, both score 0, `Not Relevant`); duplicate 0; accepted 0; would insert/update 0/0; source errors none; all 3 company fetches `ok`.
+- Rejected-job samples and two low-match job details (including original locations, remote flags and scores) recorded in `docs/SESSION_HANDOFF.md`.
+- Real `database/jobs.db` unchanged before/after diagnostic: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, tables `jobs` + `sqlite_sequence`, 6 rows. Real DB still has pre-migration schema (no `apply_url`, no `companies`).
+
+Known Remaining Issues:
+- Live dry-run still accepts 0 jobs: 77 ambiguous remote locations flagged review, 69 outside target cities, 2 low-match at score 0 below unchanged threshold 70. Needs Product Manager-guided investigation; location rules/threshold unchanged.
+- Live insert/update/apply_url persistence/registry-write paths not exercised (accepted 0); covered by mocked/temp-SQLite tests only.
+- Real DB remains unmigrated until next normal save-mode startup; no normal live save run and no `cleanup_jobs.py` execution.
+- Task 04.1 changes uncommitted; no commit/push performed.
+
+## 2026-12-26 - Task 04: Company Career Pages + ATS Integrations (Greenhouse, Lever, Ashby) - committed and pushed in 753ec71
 
 Added:
 - `database/db.py` company registry: migration-safe `companies` table with `name, careers_url, provider, board_id, active, last_checked_at, last_success_at, last_error, verification_url, verification_evidence, verified_at, created_at, updated_at`, unique `(provider, board_id)` plus index `idx_companies_provider_board_id`; functions `add_company`, `update_company`, `disable_company`, `list_companies(active_only, read_only)`, `update_company_fetch_status`. Re-initialization uses `INSERT OR IGNORE` for seeds and never overwrites existing rows or deletes jobs/companies.
@@ -50,7 +80,7 @@ Tests Executed:
 - Compile: `.\venv\Scripts\python.exe -m py_compile ...` (28 relevant app/database/engine/sources/test files) -> exit code 0.
 - Controlled live read-only ATS smoke (actual network calls, 2026-12-26): inline Python `pipeline.run_ingestion(dry_run=True)` with Youth4work/Remotive stubbed and DB write functions guarded; Groww/Greenhouse 8 + Meesho/Lever 63 + Supabase/Ashby 77 = 148 fetched and normalized; 146 location-rejected (77 ambiguous remote flagged review); 2 low-match rejected; duplicate 0; accepted 0; would insert/update 0/0; source errors none; real DB unchanged.
 - Database read-only verification before/after live smoke: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, 6 rows/scores/categories/statuses identical; real DB still has no `companies` table (migration not run).
-- Git verification: branch `main`; HEAD `0518cb3f2dae80f98f496ad111fd54f0f9577b78` ("task completed after 2.1", 2026-12-26T19:23:12+05:30), matching `origin/main` (`0 0`). Task 04 changes remain uncommitted (no commit/push performed); see `docs/SESSION_HANDOFF.md` for working-tree file list.
+- Git verification after Task 04: branch `main`; latest commit `753ec71b620816573793d0eb21363d86d9153855` ("task 4 completed", 2026-12-26T19:45:12+05:30), matching `origin/main` (`0 0`). Task 04 committed and pushed; see Task 04.1 entry above for current uncommitted changes.
 
 Known Remaining Issues:
 - Live ATS smoke accepted 0 of 148 jobs (146 location-rejected, 77 ambiguous flagged review; 2 low-match below 70); 0-accepted live relevance/coverage issue continues from Task 03 and needs Product Manager-guided investigation. Threshold and location rules were not changed.
@@ -58,7 +88,7 @@ Known Remaining Issues:
 - Real `database/jobs.db` remains on pre-Task-04 schema (no `companies` table); migration will occur on next normal save-mode startup. Normal live save run and `cleanup_jobs.py` not executed; require PM approval.
 - Only 3 manually verified boards are seeded; no automatic company discovery. Additional boards require official careers page + ATS board ID verification.
 - ATS `skills` are generally empty; ATS-specific department/team/workplace/timestamps are not persisted in the 14 common `jobs` columns. Lever pagination capped at 20 pages × 50 postings. Experience filtering still open; Task 05-08 not implemented.
-- Task 04 uncommitted; awaiting PM review before commit/push or further work.
+- Task 04 committed and pushed in `753ec71b620816573793d0eb21363d86d9153855`; Task 04.1 changes are current and uncommitted pending PM review.
 
 ## 2026-12-26 - Task 03 Documentation Synchronization
 

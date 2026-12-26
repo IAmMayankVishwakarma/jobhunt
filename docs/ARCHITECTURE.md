@@ -1,6 +1,6 @@
 # SYSTEM ARCHITECTURE
 
-Last Updated: 2026-12-26 (Task 04)
+Last Updated: 2026-12-26 (Task 04.1)
 
 ## Application Flow
 
@@ -27,8 +27,10 @@ Central configuration for cities, roles, skills, thresholds and database paths. 
 ### database/db.py
 SQLite schema, migration-safe initialization, job storage and the company registry.
 
-Jobs table (unchanged fields; existing databases are migrated in place by adding only missing columns):
-`id, external_id, title, company, location, description, skills, job_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote, match_score, match_category, status, created_at`.
+Jobs table (existing databases are migrated in place by adding only missing columns):
+`id, external_id, title, company, location, description, skills, job_url, apply_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote, match_score, match_category, status, created_at`.
+- Task 04.1 adds `apply_url TEXT DEFAULT ''` to fresh tables and via `ALTER TABLE jobs ADD COLUMN apply_url TEXT DEFAULT ''` when an existing DB lacks it (checked with `PRAGMA table_info(jobs)`). Existing rows are preserved and get empty-string backfill.
+- `save_job_with_status()` inserts/updates `apply_url` on conflict but keeps `status` out of the update clause, so re-ingestion updates the URL without resetting application status.
 
 Company registry table `companies` (new in Task 04):
 - `id INTEGER PRIMARY KEY AUTOINCREMENT`
@@ -57,8 +59,9 @@ Registry design and migration safety:
 - Preserved job APIs: `fetch_existing_jobs()` read-only identity query, `save_job_with_status()` returning `inserted`/`updated`/`skipped`, and compatible boolean `save_job()`.
 
 ### engine/job_normalization.py
-Maps raw candidates from Youth4work, Remotive, Greenhouse, Lever and Ashby into the same 14 common fields in fixed order:
-`external_id, title, company, location, description, skills, job_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote`.
+Maps raw candidates from Youth4work, Remotive, Greenhouse, Lever and Ashby into the same 15 common fields in fixed order:
+`external_id, title, company, location, description, skills, job_url, apply_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote`.
+- `apply_url` preserves the source-provided `apply_url`/`applyUrl` (Greenhouse, Lever, Ashby connectors extract it); there is no fallback to `job_url` and no URL fabrication. Sources without a separate apply URL normalize to `""` unless their payload provides one.
 
 Source names/prefixes:
 - `Youth4work` -> `youth4work_<id>`
@@ -120,7 +123,7 @@ Planned (Task 06); not implemented/verified.
 
 Job APIs (Youth4work, Remotive, Greenhouse, Lever, Ashby)
 -> raw candidates from connectors
--> `engine/job_normalization.py` (14 common fields, source-prefixed external IDs)
+-> `engine/job_normalization.py` (15 common fields including `apply_url`, source-prefixed external IDs)
 -> `engine/location_eligibility.py`
 -> `engine/job_matcher.py` (threshold 70)
 -> `engine/deduplication.py`
@@ -142,12 +145,12 @@ Only these verified boards are seeded. Adding another company requires explicit 
 Database: SQLite
 Path: `database/jobs.db`
 
-Real database state at the end of Task 04: still 6 existing jobs, old Task 03 schema (no `companies` table), SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, size 40960 bytes, mtime_ns 1798274898368450200, unchanged by all Task 04 work and live dry-run smoke. The `companies` migration will run on the next normal save-mode startup after Product Manager approval.
+Real database state at the end of Task 04.1: still 6 existing jobs, pre-migration schema (no `companies` table and no `apply_url` column), SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, size 40960 bytes, mtime_ns 1798274898368450200, unchanged by Task 04/04.1 work and read-only dry-run diagnostics. The `companies` and `apply_url` migrations will run on the next normal save-mode startup after Product Manager approval.
 
-Schema changes in Task 04:
-- New `companies` table and unique index `idx_companies_provider_board_id`.
-- No columns added/removed/changed on `jobs`; existing job rows and statuses preserved.
-- No deletion/reset logic added.
+Schema changes in Task 04 / Task 04.1:
+- Task 04: new `companies` table and unique index `idx_companies_provider_board_id`.
+- Task 04.1: new `jobs.apply_url TEXT DEFAULT ''` column (migration-safe, existing rows/statuses preserved).
+- No deletions/resets; no other existing job columns removed or changed.
 
 ## Out of Scope for Task 04
 

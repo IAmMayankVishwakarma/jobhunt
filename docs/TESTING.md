@@ -1,6 +1,6 @@
 # TESTING REPORT
 
-Last Updated: 2026-12-26 (Task 04)
+Last Updated: 2026-12-26 (Task 04.1)
 
 ## Environment
 OS: Windows  
@@ -8,30 +8,79 @@ Python: 3.15.3
 Virtual Environment: venv (`D:\PROJECT\jobhunt\venv`)  
 Installed relevant packages: requests 2.34.2, beautifulsoup4 4.15.0
 
-## Test Results (latest: Task 04, 2026-12-26)
+## Test Results (latest: Task 04.1, 2026-12-26)
+
+Actual repository state at start of Task 04.1: branch `main`, latest commit `753ec71b620816573793d0eb21363d86d9153855` (Task 04 committed and pushed), matching `origin/main`; working tree was clean.
 
 | Test | Result | Notes |
 |---|---|---|
-| Full automated suite (mocked) | Passed - 112/112 | 2026-12-26, unittest discovery; no real network calls |
+| Full automated suite (mocked) | Passed - 114/114 | 2026-12-26, unittest discovery; `Ran 114 tests in 2.803s`; no real network calls |
 | Matcher regression suite | Passed - 20/20 | Unchanged scoring/threshold from Task 01 |
 | HTTP client tests | Passed - 20/20 | Unchanged Task 02.1 Retry-After policy coverage |
 | Source reliability tests | Passed - 9/9 | Youth4work 5, Remotive 4; mocked, no network |
 | Logging configuration test | Passed - 1/1 | Console and rotating file handler verified |
-| Location eligibility tests | Passed - 8/8 | Unchanged from Task 03 |
-| Job normalization tests | Passed - 6/6 | +2 in Task 04 (ATS common fields, prefixed IDs) |
+| Location eligibility tests | Passed - 8/8 | Unchanged |
+| Job normalization tests | Passed - 7/7 | +1 in Task 04.1 (apply_url preservation/15 fields/no fabrication) |
 | Deduplication tests | Passed - 6/6 | Unchanged from Task 03 |
-| Database interface tests | Passed - 7/7 | +4 in Task 04 (registry seeds/add/update/disable/list/status/read-only fallback/migration); temp SQLite only |
-| Pipeline integration tests | Passed - 7/7 | Existing Task 03 count; helpers updated to isolate ATS registry and registry status writes |
-| ATS source connector tests | Passed - 14/14 | New in Task 04 (Greenhouse 5, Lever 4, Ashby 5); mocked HTTP |
-| ATS pipeline tests | Passed - 11/11 | New in Task 04; mocked sources/temp SQLite |
+| Database interface tests | Passed - 8/8 | +1 in Task 04.1 (apply_url insert/update, status preserved, legacy migration); temp SQLite only |
+| Pipeline integration tests | Passed - 7/7 | Helpers isolate ATS registry/status writes; dry-run no-write preserved |
+| ATS source connector tests | Passed - 14/14 | Greenhouse 5, Lever 4, Ashby 5; mocked HTTP |
+| ATS pipeline tests | Passed - 11/11 | Assertions extended for apply_url insert + repeated-ingestion update preserving status; mocked sources/temp SQLite |
 | App entry point tests | Passed - 3/3 | Unchanged from Task 03 |
 | Python compile check | Passed | 28 relevant files; exit code 0 |
-| Controlled live ATS dry-run smoke | Completed - 0 accepted (exit 0) | Actual ATS APIs, one verified board per provider, real DB read-only; 148 fetched/normalized |
-| Database read-only verification | Passed | Before and after live smoke: identical SHA-256/mtime, 6 rows, statuses/scores unchanged |
+| Controlled live read-only ATS diagnostic dry-run | Completed - 0 accepted (exit 0) | Actual ATS APIs, one verified board per provider, real DB read-only; 148 fetched/normalized; rejection reasons/samples/low-match details recorded |
+| Database read-only verification | Passed | Before and after diagnostic: identical SHA-256/mtime/size, 6 rows, tables `jobs` + `sqlite_sequence`; `db_unchanged: true` |
 | Normal live save run (`app.py`) | Not run | Would write/migrate real SQLite; requires PM approval |
 | `cleanup_jobs.py` | Not run | Prohibited |
 
-## Task 04 Automated Test Execution Record
+## Task 04.1 Automated Test Execution Record
+
+Date: 2026-12-26  
+Command: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v`  
+Actual Result: `Ran 114 tests in 2.803s` - `OK`  
+Exit code: 0  
+Pass/Fail: Pass
+
+Compile check command:
+```powershell
+.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py database\db.py engine\job_matcher.py engine\location_eligibility.py engine\job_normalization.py engine\deduplication.py engine\pipeline.py sources\http_client.py sources\youth4work.py sources\remotive.py sources\greenhouse.py sources\lever.py sources\ashby.py tests\test_http_client.py tests\test_sources.py tests\test_ats_sources.py tests\test_logging_config.py tests\test_job_matcher.py tests\test_location_eligibility.py tests\test_job_normalization.py tests\test_deduplication.py tests\test_database.py tests\test_pipeline.py tests\test_ats_pipeline.py tests\test_app.py
+```
+Actual Result: exit code 0, no errors (28 files).  
+Pass/Fail: Pass
+
+Test count breakdown (Task 04.1): 20 matcher + 20 HTTP client + 9 source reliability + 1 logging + 8 location + 7 normalization + 6 deduplication + 8 database + 7 pipeline + 14 ATS sources + 11 ATS pipeline + 3 app = 114.
+
+Change from Task 04 (112 tests): +2 tests. `tests/test_job_normalization.py` grows 6 -> 7 (+1); `tests/test_database.py` grows 7 -> 8 (+1); `tests/test_ats_pipeline.py` remains 11 with extended assertions. All new/extended tests are mocked/temp-SQLite; no automated test makes live API calls.
+
+### Task 04.1 Required Coverage and Actual Results
+
+| # | Required test case | Test method(s) | Actual result | Result |
+|---|---|---|---|---|
+| 1 | apply_url normalization for all three ATS providers | `test_ats_jobs_normalize_to_common_fields`, `test_apply_url_is_not_fabricated_when_source_payload_omits_it` (same file) | Greenhouse/Lever/Ashby preserve payload apply_url into 15-field common shape; Youth4work/Remotive without apply URL yield `""`; ATS payloads missing apply_url yield `""` (no fallback to job_url) | Pass |
+| 2 | apply_url persistence on insert | `test_ats_pipeline.test_all_three_ats_providers_integrate_and_save_common_fields`, `test_database.test_save_job_persists_and_updates_apply_url_without_resetting_status` | Inserted Greenhouse/Lever/Ashby rows persist distinct source apply_url values; direct DB row has stored apply_url | Pass |
+| 3 | apply_url update on repeated ingestion + status preserved | `test_ats_pipeline.test_repeated_run_updates_ats_job_instead_of_inserting`, `test_database.test_save_job_persists_and_updates_apply_url_without_resetting_status` | Second save/ingestion updates apply_url v1 -> v2 (and title) with result `updated`; `status='applied'` stays `applied` | Pass |
+| 4 | Migration of existing SQLite DB without apply_url | `test_database.test_existing_database_migration_and_status_are_preserved` | Legacy table lacking apply_url gets column via `ALTER TABLE`; existing row has `apply_url=""`, keeps `status='applied'`; later save with apply_url updates it; 6-row/other data preserved | Pass |
+| 5 | Existing Youth4work/Remotive tests continue passing | `test_pipeline.py` (7), `test_sources.py` (9), original normalization assertions, `test_app.py` (3) | All pass; common field order updated with apply_url at expected position; existing source behavior unchanged | Pass |
+| 6 | Dry-run still performs no DB writes | `test_ats_pipeline.test_dry_run_does_not_write_jobs_or_registry_metadata`, `test_ats_pipeline.test_dry_run_before_registry_migration_uses_seeds_without_writing`, `test_pipeline.test_dry_run_reports_candidates_without_initializing_or_writing` | Guards fail if `initialize_database`/`save_job_with_status`/`update_company_fetch_status` called; DB bytes/mtime unchanged; registry metadata null; `would_insert`/`would_update` reported | Pass |
+
+## Task 04.1 Rejected-Job Diagnostics (read-only live dry-run, 2026-12-26)
+
+Harness: `pipeline.run_ingestion(dry_run=True)` with Youth4work/Remotive stubbed to `[]`, actual ATS APIs for one verified board per provider (`groww`/greenhouse, `meesho`/lever, `supabase`/ashby), and write functions patched to raise if called; real DB accessed read-only.
+
+Actual results:
+- Fetched/normalized: Groww/Greenhouse 8, Meesho/Lever 63, Supabase/Ashby 77 = 148; invalid 0.
+- Location rejection counts grouped by exact reason:
+  - `ambiguous_remote_location`: 77 (all `review_required=true`)
+  - `outside_target_locations`: 69 (`review_required=false`)
+  - Total location-rejected: 146
+- Eligible location: 2; low-match rejected: 2 (both Meesho/Lever, score 0, `Not Relevant`);
+  - `Cluster Head - Security & Investigation` — Meesho, location `Hyderabad, Telangana`, `is_remote=false`, reason `target_city`, score 0
+  - `Cluster Head- Last Mile` — Meesho, location `Delhi, Delhi; Bangalore, Karnataka; Mumbai, Maharashtra; Ahmedabad, Gujarat; Ranchi, Jharkhand; Pune, Maharashtra; Agra, Uttar Pradesh; Varanasi, Uttar Pradesh`, `is_remote=false`, reason `target_city`, score 0
+- Rejected samples (full 5-per-reason samples in `docs/SESSION_HANDOFF.md`): Supabase/Ashby remote roles such as `Head of Ecosystem` (`Remote, AMER`, remote true, review required) and Groww/Greenhouse non-target-city roles such as `Assistant Manager - Internal Audit` (`Bengaluru-VTP, India`, remote false).
+- Duplicate candidates 0; accepted 0; would insert/update 0/0; source errors none; company fetches all `ok`.
+- Real `database/jobs.db` unchanged: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, tables `jobs` + `sqlite_sequence`, 6 rows. Rejected jobs were not written.
+
+## Task 04 Automated Test Execution Record (historical, committed in 753ec71)
 
 Date: 2026-12-26  
 Command: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v`  
@@ -62,7 +111,7 @@ Change from Task 03 (81 tests): +31 new mocked tests. `tests/test_ats_sources.py
 | 6 | One company failure isolation | `test_one_company_failure_does_not_prevent_other_companies` | Groww Greenhouse failure recorded; Elastic Greenhouse and Meesho Lever still fetched/saved 2 jobs; Groww `last_error` recorded with `last_checked_at`, no `last_success_at`; other companies clear | Pass |
 | 7 | ATS failure isolation from existing sources | `test_ats_failure_does_not_prevent_youth4work_or_remotive`, `test_registry_failure_does_not_stop_existing_sources` | All 3 ATS providers failing still saved 2 Youth4work/Remotive jobs and summary reported all errors; registry load failure still saved Youth4work job | Pass |
 | 8 | No repeated board fetch in a run | `test_no_repeated_board_fetch_in_one_run` | Duplicate Groww board (case-insensitive) fetched once; `skipped_duplicate_boards == 1`; other providers not called | Pass |
-| 9 | Common normalization and stable prefixed IDs | `test_ats_jobs_normalize_to_common_fields`, `test_ats_external_ids_do_not_double_source_prefixes`, `test_all_three_ats_providers_integrate_and_save_common_fields` | Exact 14-field key order; IDs `greenhouse_101`, `lever_meesho_job-1`, `ashby_supabase_ashby-1`; no prefix doubling; ATS fields persisted (`source`, `company`, `location`, `job_url`, `employment_type`, `salary*`, `is_remote`) | Pass |
+| 9 | Common normalization and stable prefixed IDs | `test_ats_jobs_normalize_to_common_fields`, `test_ats_external_ids_do_not_double_source_prefixes`, `test_all_three_ats_providers_integrate_and_save_common_fields` | Exact common-field key order (14 fields at Task 04; now 15 including `apply_url` after Task 04.1); IDs `greenhouse_101`, `lever_meesho_job-1`, `ashby_supabase_ashby-1`; no prefix doubling; ATS fields persisted (`source`, `company`, `location`, `job_url`, `apply_url` asserted in Task 04.1, `employment_type`, `salary*`, `is_remote`) | Pass |
 | 10 | Existing location eligibility on ATS jobs | `test_ats_location_eligibility_applies_existing_rules` | Pune and Remote-India accepted; Bengaluru, Worldwide, and bare "Remote" rejected (3 rejected, 2 flagged review); only 2 saved | Pass |
 | 11 | Single common matcher and threshold 70 | `test_ats_uses_common_matcher_inputs_and_threshold_70` | `calculate_match_score` called with title/description/skills only; scores 70 accepted as Good Match, 69 rejected; 1 saved with score 70 | Pass |
 | 12 | Cross-source duplicate handling | `test_cross_source_duplicate_url_with_remotive_is_skipped` | Greenhouse URL variant matching Remotive normalized URL skipped as duplicate; only Remotive job saved; duplicate count 1 | Pass |
@@ -134,10 +183,10 @@ Task 02 (historical initial delivery, commit `20bd097`): 43 mocked tests passed;
 
 Task 01 (historical): 20 matcher regression tests passed; backup created at `database/backups/jobs_20261226_141818.db`; id=6 Full Stack Manager recalculated from 70/Good Match to 0/Not Relevant; all 6 rows preserved. `cleanup_jobs.py` has not been run since Task 01.
 
-## Not Executed in Task 04
+## Not Executed in Task 04 / Task 04.1
 
-- Normal live `app.py` save run against real SQLite (no migration to `companies`, no live inserts/updates/registry timestamps).
+- Normal live `app.py` save run against real SQLite (no migration to `companies` or `apply_url`, no live inserts/updates/apply_url persistence/registry timestamps).
 - `cleanup_jobs.py`.
 - Automated tests with live network calls (all mocked).
-- Live acceptance of any ATS job (smoke accepted 0), so live duplicate/update/registry-status persistence paths were not exercised.
+- Live acceptance of any ATS job (Task 04 and Task 04.1 diagnostics accepted 0), so live apply_url persistence/duplicate/update/registry-status paths were not exercised.
 - Dashboard verification; Indeed/Naukri/Hirect connectors; experience filtering implementation; resume/profile and auto-apply features.

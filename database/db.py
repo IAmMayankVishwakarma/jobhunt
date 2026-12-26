@@ -141,6 +141,7 @@ def initialize_database():
                 description TEXT,
                 skills TEXT,
                 job_url TEXT,
+                apply_url TEXT DEFAULT '',
                 source TEXT,
 
                 experience_required TEXT,
@@ -174,7 +175,8 @@ def initialize_database():
             "salary_min": "REAL",
             "salary_max": "REAL",
             "is_remote": "INTEGER DEFAULT 0",
-            "match_category": "TEXT"
+            "match_category": "TEXT",
+            "apply_url": "TEXT DEFAULT ''",
         }
 
         for column, data_type in new_columns.items():
@@ -556,6 +558,7 @@ def save_job_with_status(job):
                 description,
                 skills,
                 job_url,
+                apply_url,
                 source,
                 experience_required,
                 employment_type,
@@ -566,7 +569,7 @@ def save_job_with_status(job):
                 match_score,
                 match_category
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
             ON CONFLICT(external_id) DO UPDATE SET
                 title = excluded.title,
@@ -575,6 +578,7 @@ def save_job_with_status(job):
                 description = excluded.description,
                 skills = excluded.skills,
                 job_url = excluded.job_url,
+                apply_url = excluded.apply_url,
                 experience_required = excluded.experience_required,
                 employment_type = excluded.employment_type,
                 salary = excluded.salary,
@@ -591,6 +595,7 @@ def save_job_with_status(job):
             job.get("description"),
             job.get("skills"),
             job.get("url") or job.get("job_url"),
+            job.get("apply_url") or "",
             job.get("source"),
             job.get("experience_required") or job.get("experienceYears"),
             job.get("employment_type") or job.get("type"),

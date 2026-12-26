@@ -161,6 +161,7 @@ class AtsPipelineTests(unittest.TestCase):
             company="Groww",
             location="Pune",
             job_url="https://job-boards.eu.greenhouse.io/groww/jobs/101",
+            apply_url="https://job-boards.eu.greenhouse.io/groww/jobs/101/apply",
             department="Engineering",
         )
         lv_job = self._raw(
@@ -169,6 +170,7 @@ class AtsPipelineTests(unittest.TestCase):
             company="Meesho",
             location="Pune; India",
             job_url="https://jobs.lever.co/meesho/201",
+            apply_url="https://jobs.lever.co/meesho/201/apply",
             salary="INR 8L - 12L",
             source_extra="ignored",
         )
@@ -180,6 +182,7 @@ class AtsPipelineTests(unittest.TestCase):
             description="Build React and Node.js APIs",
             skills="React, Node.js, REST API",
             job_url="https://jobs.ashbyhq.com/supabase/301",
+            apply_url="https://jobs.ashbyhq.com/supabase/301/apply",
             salary="INR 10L - 20L",
             salary_min=1000000,
             salary_max=2000000,
@@ -231,17 +234,29 @@ class AtsPipelineTests(unittest.TestCase):
             gh_row["job_url"],
             "https://job-boards.eu.greenhouse.io/groww/jobs/101",
         )
+        self.assertEqual(
+            gh_row["apply_url"],
+            "https://job-boards.eu.greenhouse.io/groww/jobs/101/apply",
+        )
         self.assertEqual(gh_row["is_remote"], 0)
 
         lv_row = rows["lever_meesho_201"]
         self.assertEqual(lv_row["source"], "Lever")
         self.assertEqual(lv_row["company"], "Meesho")
+        self.assertEqual(
+            lv_row["apply_url"],
+            "https://jobs.lever.co/meesho/201/apply",
+        )
         self.assertEqual(lv_row["salary"], "INR 8L - 12L")
         self.assertEqual(lv_row["is_remote"], 0)
 
         ash_row = rows["ashby_supabase_301"]
         self.assertEqual(ash_row["source"], "Ashby")
         self.assertEqual(ash_row["company"], "Supabase")
+        self.assertEqual(
+            ash_row["apply_url"],
+            "https://jobs.ashbyhq.com/supabase/301/apply",
+        )
         self.assertEqual(ash_row["salary"], "INR 10L - 20L")
         self.assertEqual(ash_row["salary_min"], 1000000.0)
         self.assertEqual(ash_row["salary_max"], 2000000.0)
@@ -534,10 +549,15 @@ class AtsPipelineTests(unittest.TestCase):
             company="Groww",
             title="Laravel Developer",
             job_url="https://example.test/jobs/601",
+            apply_url="https://example.test/apply/601-v1",
         )
         first = self._run([companies], greenhouse_jobs=[original])
         self.assertEqual(first.new_jobs_saved, 1)
         self.assertEqual(first.existing_jobs_updated, 0)
+        self.assertEqual(
+            self._db_rows()[0]["apply_url"],
+            "https://example.test/apply/601-v1",
+        )
 
         conn = db.get_connection()
         try:
@@ -554,6 +574,7 @@ class AtsPipelineTests(unittest.TestCase):
             company="Groww",
             title="Senior Laravel Developer",
             job_url="https://example.test/jobs/601",
+            apply_url="https://example.test/apply/601-v2",
         )
         second = self._run([companies], greenhouse_jobs=[updated])
 
@@ -563,6 +584,10 @@ class AtsPipelineTests(unittest.TestCase):
         rows = self._db_rows()
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["title"], "Senior Laravel Developer")
+        self.assertEqual(
+            rows[0]["apply_url"],
+            "https://example.test/apply/601-v2",
+        )
         self.assertEqual(rows[0]["status"], "applied")
 
     def test_dry_run_does_not_write_jobs_or_registry_metadata(self):

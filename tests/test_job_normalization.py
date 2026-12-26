@@ -37,6 +37,7 @@ class JobNormalizationTests(unittest.TestCase):
         self.assertEqual(job["description"], "PHP role\n\nBuild APIs")
         self.assertEqual(job["skills"], "PHP, Laravel, MySQL")
         self.assertEqual(job["job_url"], "https://example.test/apply/101")
+        self.assertEqual(job["apply_url"], "")
         self.assertEqual(job["source"], "Youth4work")
         self.assertEqual(job["experience_required"], "2-4 years")
         self.assertEqual(job["employment_type"], "full-time")
@@ -69,6 +70,7 @@ class JobNormalizationTests(unittest.TestCase):
         self.assertEqual(job["description"], "<p>Build Laravel APIs</p>")
         self.assertEqual(job["skills"], "Laravel, PHP")
         self.assertEqual(job["job_url"], "https://remotive.test/job/501")
+        self.assertEqual(job["apply_url"], "")
         self.assertEqual(job["source"], "Remotive")
         self.assertEqual(job["experience_required"], "")
         self.assertEqual(job["employment_type"], "full_time")
@@ -111,7 +113,7 @@ class JobNormalizationTests(unittest.TestCase):
             "department": "Engineering",
             "employment_type": "Full-time",
             "job_url": "https://job-boards.eu.greenhouse.io/groww/jobs/101",
-            "apply_url": "https://job-boards.eu.greenhouse.io/groww/jobs/101",
+            "apply_url": "https://job-boards.eu.greenhouse.io/groww/jobs/101/apply",
             "is_remote": False,
         }
         job = normalize_source_job(greenhouse_raw, "Greenhouse")
@@ -127,6 +129,10 @@ class JobNormalizationTests(unittest.TestCase):
             job["job_url"],
             "https://job-boards.eu.greenhouse.io/groww/jobs/101",
         )
+        self.assertEqual(
+            job["apply_url"],
+            "https://job-boards.eu.greenhouse.io/groww/jobs/101/apply",
+        )
         self.assertFalse(job["is_remote"])
 
         ashby_raw = {
@@ -137,6 +143,7 @@ class JobNormalizationTests(unittest.TestCase):
             "description": "Build APIs",
             "employment_type": "FullTime",
             "job_url": "https://jobs.ashbyhq.com/supabase/ashby-1",
+            "apply_url": "https://jobs.ashbyhq.com/supabase/ashby-1/apply",
             "salary": "INR 10L - 20L",
             "salary_min": 1000000,
             "salary_max": 2000000,
@@ -147,6 +154,10 @@ class JobNormalizationTests(unittest.TestCase):
         self.assertEqual(tuple(ashby_job.keys()), COMMON_JOB_FIELDS)
         self.assertEqual(ashby_job["external_id"], "ashby_supabase_ashby-1")
         self.assertEqual(ashby_job["source"], "Ashby")
+        self.assertEqual(
+            ashby_job["apply_url"],
+            "https://jobs.ashbyhq.com/supabase/ashby-1/apply",
+        )
         self.assertEqual(ashby_job["salary"], "INR 10L - 20L")
         self.assertEqual(ashby_job["salary_min"], 1000000.0)
         self.assertEqual(ashby_job["salary_max"], 2000000.0)
@@ -160,13 +171,33 @@ class JobNormalizationTests(unittest.TestCase):
             "description": "Build APIs",
             "employment_type": "Full-time",
             "job_url": "https://jobs.lever.co/meesho/job-1",
+            "apply_url": "https://jobs.lever.co/meesho/job-1/apply",
             "is_remote": False,
         }
         lever_job = normalize_source_job(lever_raw, "Lever")
         self.assertEqual(lever_job["external_id"], "lever_meesho_job-1")
         self.assertEqual(lever_job["source"], "Lever")
         self.assertEqual(lever_job["company"], "Meesho")
+        self.assertEqual(
+            lever_job["apply_url"],
+            "https://jobs.lever.co/meesho/job-1/apply",
+        )
         self.assertFalse(lever_job["is_remote"])
+
+    def test_apply_url_is_not_fabricated_when_source_payload_omits_it(self):
+        raw = {
+            "external_id": "101",
+            "id": "101",
+            "title": "Laravel Developer",
+            "company": "Groww",
+            "location": "Pune",
+            "description": "Build APIs",
+            "job_url": "https://example.test/jobs/101",
+        }
+        for source in ("Greenhouse", "Lever", "Ashby"):
+            job = normalize_source_job(dict(raw), source)
+            self.assertEqual(job["apply_url"], "")
+            self.assertEqual(job["job_url"], "https://example.test/jobs/101")
 
     def test_ats_external_ids_do_not_double_source_prefixes(self):
         self.assertEqual(

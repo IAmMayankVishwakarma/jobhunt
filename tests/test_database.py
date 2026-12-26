@@ -27,6 +27,7 @@ class DatabaseInterfaceTests(unittest.TestCase):
             "description": "Build PHP apps",
             "skills": "PHP, MySQL",
             "job_url": "https://example.test/jobs/101",
+            "apply_url": "https://example.test/apply/101",
             "source": "Youth4work",
             "experience_required": "2-4 years",
             "employment_type": "full-time",
@@ -66,6 +67,55 @@ class DatabaseInterfaceTests(unittest.TestCase):
 
         self.assertTrue(db.save_job(updated))
         self.assertFalse(db.save_job({"title": "No identity"}))
+
+    def test_save_job_persists_and_updates_apply_url_without_resetting_status(self):
+        db.initialize_database()
+
+        job = self._sample_job("greenhouse_101")
+        job["source"] = "Greenhouse"
+        job["apply_url"] = "https://job-boards.eu.greenhouse.io/groww/jobs/101/apply-v1"
+        self.assertEqual(db.save_job_with_status(job), "inserted")
+
+        conn = db.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT apply_url, status FROM jobs WHERE external_id = ?",
+                ("greenhouse_101",),
+            ).fetchone()
+            self.assertEqual(
+                row["apply_url"],
+                "https://job-boards.eu.greenhouse.io/groww/jobs/101/apply-v1",
+            )
+            self.assertEqual(row["status"], "discovered")
+            conn.execute(
+                "UPDATE jobs SET status = 'applied' WHERE external_id = ?",
+                ("greenhouse_101",),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        updated = dict(job)
+        updated["title"] = "Senior Laravel Developer"
+        updated["apply_url"] = (
+            "https://job-boards.eu.greenhouse.io/groww/jobs/101/apply-v2"
+        )
+        self.assertEqual(db.save_job_with_status(updated), "updated")
+
+        conn = db.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT title, apply_url, status FROM jobs WHERE external_id = ?",
+                ("greenhouse_101",),
+            ).fetchone()
+            self.assertEqual(row["title"], "Senior Laravel Developer")
+            self.assertEqual(
+                row["apply_url"],
+                "https://job-boards.eu.greenhouse.io/groww/jobs/101/apply-v2",
+            )
+            self.assertEqual(row["status"], "applied")
+        finally:
+            conn.close()
 
     def test_fetch_existing_jobs_is_read_only_and_does_not_create_database(self):
         missing_path = os.path.join(self.tempdir.name, "missing.db")
@@ -129,8 +179,20 @@ class DatabaseInterfaceTests(unittest.TestCase):
         for required in [
             "skills", "experience_required", "employment_type", "salary",
             "salary_min", "salary_max", "is_remote", "match_category",
+            "apply_url",
         ]:
             self.assertIn(required, columns)
+
+        conn = db.get_connection()
+        try:
+            migrated = conn.execute(
+                "SELECT apply_url, status FROM jobs WHERE external_id = ?",
+                ("youth4work_1",),
+            ).fetchone()
+            self.assertEqual(migrated["apply_url"], "")
+            self.assertEqual(migrated["status"], "applied")
+        finally:
+            conn.close()
 
         updated = self._sample_job("youth4work_1")
         updated["title"] = "Updated title"
@@ -142,6 +204,17 @@ class DatabaseInterfaceTests(unittest.TestCase):
         self.assertEqual(row["title"], "Updated title")
         self.assertEqual(row["status"], "applied")
         self.assertEqual(row["location"], "Nagpur")
+        conn = db.get_connection()
+        try:
+            migrated = conn.execute(
+                "SELECT apply_url FROM jobs WHERE external_id = ?",
+                ("youth4work_1",),
+            ).fetchone()
+            self.assertEqual(
+                migrated["apply_url"], "https://example.test/apply/101"
+            )
+        finally:
+            conn.close()
 
         second = self._sample_job("youth4work_2")
         self.assertEqual(db.save_job_with_status(second), "inserted")

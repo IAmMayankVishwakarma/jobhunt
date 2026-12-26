@@ -24,6 +24,7 @@ COMMON_JOB_FIELDS = (
     "description",
     "skills",
     "job_url",
+    "apply_url",
     "source",
     "experience_required",
     "employment_type",
@@ -140,6 +141,7 @@ def normalize_source_job(job, source):
         raise ValueError(
             f"Job from {source_name} is missing a usable external ID"
         )
+    apply_url = job.get("apply_url") or job.get("applyUrl") or ""
 
     if source_name == "Youth4work":
         company = job.get("company") or job.get("company_name")
@@ -229,6 +231,7 @@ def normalize_source_job(job, source):
         "description": _text(job.get("description"), preserve_whitespace=True),
         "skills": _normalize_skills(skills),
         "job_url": _text(job_url),
+        "apply_url": _text(apply_url),
         "source": source_name,
         "experience_required": _text(experience_required),
         "employment_type": _text(employment_type),
