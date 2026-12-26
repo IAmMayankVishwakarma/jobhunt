@@ -62,6 +62,10 @@ class PipelineTests(unittest.TestCase):
             pipeline.remotive,
             "fetch_jobs",
             return_value=list(remotive_jobs or []),
+        ), patch.object(
+            pipeline.database,
+            "list_companies",
+            return_value=[],
         ):
             return pipeline.run_ingestion(dry_run=dry_run)
 
@@ -293,6 +297,10 @@ class PipelineTests(unittest.TestCase):
             pipeline.database,
             "save_job_with_status",
             side_effect=AssertionError("dry run must not write jobs"),
+        ), patch.object(
+            pipeline.database,
+            "update_company_fetch_status",
+            side_effect=AssertionError("dry run must not update company status"),
         ):
             summary = self._run_pipeline(
                 youth_jobs=[updated_youth],
@@ -347,6 +355,10 @@ class PipelineTests(unittest.TestCase):
             pipeline.remotive,
             "fetch_jobs",
             return_value=[self._remotive_raw()],
+        ), patch.object(
+            pipeline.database,
+            "list_companies",
+            return_value=[],
         ):
             summary = pipeline.run_ingestion()
 
@@ -370,6 +382,10 @@ class PipelineTests(unittest.TestCase):
             pipeline.remotive,
             "fetch_jobs",
             side_effect=RuntimeError("remotive down"),
+        ), patch.object(
+            pipeline.database,
+            "list_companies",
+            return_value=[],
         ):
             summary = pipeline.run_ingestion()
 

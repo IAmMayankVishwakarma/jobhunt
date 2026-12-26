@@ -147,6 +147,187 @@ class DatabaseInterfaceTests(unittest.TestCase):
         self.assertEqual(db.save_job_with_status(second), "inserted")
         self.assertEqual(len(db.fetch_existing_jobs()), 2)
 
+        companies = db.list_companies()
+        self.assertEqual(len(companies), 3)
+        self.assertEqual(
+            {company["provider"] for company in companies},
+            {"greenhouse", "lever", "ashby"},
+        )
+        self.assertEqual(rows[0]["title"], "Updated title")
+
+    def test_company_registry_seeds_verified_boards_and_preserves_state(self):
+        db.initialize_database()
+        companies = db.list_companies()
+        by_provider = {company["provider"]: company for company in companies}
+
+        self.assertEqual(len(companies), 3)
+        self.assertEqual(by_provider["greenhouse"]["board_id"], "groww")
+        self.assertEqual(by_provider["lever"]["board_id"], "meesho")
+        self.assertEqual(by_provider["ashby"]["board_id"], "supabase")
+        expected_urls = {
+            "greenhouse": "https://groww.in/careers",
+            "lever": "https://www.meesho.io/jobs",
+            "ashby": "https://supabase.com/careers",
+        }
+        for provider, company in by_provider.items():
+            self.assertEqual(company["careers_url"], expected_urls[provider])
+            self.assertTrue(company["active"])
+            self.assertTrue(company["verification_url"])
+            self.assertTrue(company["verification_evidence"])
+            self.assertTrue(company["verified_at"])
+            self.assertIsNone(company["last_error"])
+
+        groww_id = by_provider["greenhouse"]["id"]
+        self.assertTrue(db.disable_company(groww_id))
+        db.initialize_database()
+
+        self.assertEqual(len(db.list_companies()), 3)
+        groww = next(
+            company
+            for company in db.list_companies()
+            if company["provider"] == "greenhouse"
+        )
+        self.assertEqual(groww["active"], 0)
+
+    def test_company_registry_add_update_disable_and_list(self):
+        db.initialize_database()
+        new_id = db.add_company(
+            "Acme",
+            "https://acme.test/careers",
+            "Greenhouse",
+            "acme",
+            verification_url="https://boards.greenhouse.io/acme",
+            verification_evidence="Official careers page linked to board.",
+            verified_at="2026-12-26",
+        )
+        self.assertIsInstance(new_id, int)
+
+        added = next(
+            company
+            for company in db.list_companies()
+            if company["id"] == new_id
+        )
+        self.assertEqual(added["name"], "Acme")
+        self.assertEqual(added["provider"], "greenhouse")
+        self.assertEqual(added["board_id"], "acme")
+        self.assertEqual(added["active"], 1)
+        self.assertEqual(
+            added["verification_evidence"],
+            "Official careers page linked to board.",
+        )
+
+        self.assertTrue(db.update_company(
+            new_id,
+            name="Acme Corp",
+            careers_url="https://acme.test/jobs",
+            provider="lever",
+            board_id="acme-lever",
+        ))
+        updated = next(
+            company
+            for company in db.list_companies()
+            if company["id"] == new_id
+        )
+        self.assertEqual(updated["name"], "Acme Corp")
+        self.assertEqual(updated["careers_url"], "https://acme.test/jobs")
+        self.assertEqual(updated["provider"], "lever")
+        self.assertEqual(updated["board_id"], "acme-lever")
+
+        self.assertTrue(db.disable_company(new_id))
+        active_ids = {
+            company["id"] for company in db.list_companies(active_only=True)
+        }
+        all_ids = {company["id"] for company in db.list_companies()}
+        self.assertNotIn(new_id, active_ids)
+        self.assertIn(new_id, all_ids)
+        self.assertFalse(db.disable_company(999999))
+
+        with self.assertRaises(ValueError):
+            db.add_company("Bad", "https://bad.test", "unknown", "board")
+        with self.assertRaises(ValueError):
+            db.add_company("", "https://bad.test", "lever", "board")
+        with self.assertRaises(ValueError):
+            db.update_company(new_id, unsupported_field="x")
+
+    def test_company_fetch_status_tracks_checked_success_and_error_timestamps(self):
+        db.initialize_database()
+        groww = next(
+            company
+            for company in db.list_companies()
+            if company["provider"] == "greenhouse"
+        )
+        company_id = groww["id"]
+
+        self.assertTrue(db.update_company_fetch_status(
+            company_id,
+            success=False,
+            error="HTTPError: HTTP 503",
+            checked_at="2026-12-26T10:00:00+00:00",
+        ))
+        row = next(
+            company
+            for company in db.list_companies()
+            if company["id"] == company_id
+        )
+        self.assertEqual(row["last_checked_at"], "2026-12-26T10:00:00+00:00")
+        self.assertIsNone(row["last_success_at"])
+        self.assertEqual(row["last_error"], "HTTPError: HTTP 503")
+
+        self.assertTrue(db.update_company_fetch_status(
+            company_id,
+            success=True,
+            checked_at="2026-12-26T11:00:00+00:00",
+        ))
+        row = next(
+            company
+            for company in db.list_companies()
+            if company["id"] == company_id
+        )
+        self.assertEqual(row["last_checked_at"], "2026-12-26T11:00:00+00:00")
+        self.assertEqual(row["last_success_at"], "2026-12-26T11:00:00+00:00")
+        self.assertIsNone(row["last_error"])
+
+        db.update_company_fetch_status(
+            company_id,
+            success=False,
+            error="Timeout: request timed out",
+            checked_at="2026-12-26T12:00:00+00:00",
+        )
+        row = next(
+            company
+            for company in db.list_companies()
+            if company["id"] == company_id
+        )
+        self.assertEqual(row["last_checked_at"], "2026-12-26T12:00:00+00:00")
+        self.assertEqual(row["last_success_at"], "2026-12-26T11:00:00+00:00")
+        self.assertEqual(row["last_error"], "Timeout: request timed out")
+
+    def test_list_companies_read_only_fallback_does_not_create_database(self):
+        missing_path = os.path.join(self.tempdir.name, "missing-companies.db")
+        with patch.object(db, "DATABASE_PATH", missing_path):
+            companies = db.list_companies(active_only=True, read_only=True)
+            all_rows = db.list_companies(read_only=True)
+
+            self.assertEqual(len(companies), 3)
+            self.assertEqual(
+                {company["provider"] for company in companies},
+                {"greenhouse", "lever", "ashby"},
+            )
+            self.assertTrue(all(company["active"] for company in companies))
+            self.assertEqual(all_rows, [])
+            self.assertFalse(os.path.exists(missing_path))
+
+        db.initialize_database()
+        before_bytes = Path(self.db_path).read_bytes()
+        before_mtime = Path(self.db_path).stat().st_mtime_ns
+        rows = db.list_companies(active_only=True, read_only=True)
+        after_bytes = Path(self.db_path).read_bytes()
+        after_mtime = Path(self.db_path).stat().st_mtime_ns
+
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(before_bytes, after_bytes)
+        self.assertEqual(before_mtime, after_mtime)
+
 
 if __name__ == "__main__":
     unittest.main()

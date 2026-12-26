@@ -1,5 +1,65 @@
 # CHANGELOG
 
+## 2026-12-26 - Task 04: Company Career Pages + ATS Integrations (Greenhouse, Lever, Ashby) - UNCOMMITTED, awaiting Product Manager review
+
+Added:
+- `database/db.py` company registry: migration-safe `companies` table with `name, careers_url, provider, board_id, active, last_checked_at, last_success_at, last_error, verification_url, verification_evidence, verified_at, created_at, updated_at`, unique `(provider, board_id)` plus index `idx_companies_provider_board_id`; functions `add_company`, `update_company`, `disable_company`, `list_companies(active_only, read_only)`, `update_company_fetch_status`. Re-initialization uses `INSERT OR IGNORE` for seeds and never overwrites existing rows or deletes jobs/companies.
+- Verified seed rows (only verified boards; evidence stored): Groww (`greenhouse`/`groww`, official `https://groww.in/careers`, API returned 8 jobs), Meesho (`lever`/`meesho`, official `https://www.meesho.io/jobs`, API returned 63 postings), Supabase (`ashby`/`supabase`, official `https://supabase.com/careers`, API returned 77 jobs) - all verified 2026-12-26.
+- Read-only registry fallback: when the DB/table is absent, `list_companies(active_only=True, read_only=True)` returns the verified seeds in memory so `--dry-run` works before migration without creating SQLite objects or writing.
+- `sources/greenhouse.py` connector (file previously empty/tracked): public Job Board API `https://boards-api.greenhouse.io/v1/boards/{board_id}/jobs?content=true` via shared `request_json`; published public jobs only; malformed entries skipped; extracts ID, title, company, location, unescaped description, departments, employment type, official/apply URLs, timestamps, remote inference.
+- `sources/lever.py` connector (file previously empty/tracked): verified public postings API `https://api.lever.co/v0/postings/{board_id}` with `mode=json`, `limit`/`skip` pagination (50/page, max 20 pages, 1.0s spacing), public postings only, malformed/duplicate page handling, title/categories/location(allLocations)/workplace type/hosted & apply URLs/salary range/min-max/timestamp extraction.
+- `sources/ashby.py` connector: public Job Posting API `https://api.ashbyhq.com/posting-api/job-board/{board_id}?includeCompensation=true` (not authenticated `jobPosting.list`) via shared `request_json`; listed public jobs only (`isListed` false filtered); primary + `secondaryLocations` combined, compensation summary/salary min-max, department/team, employment type, workplace/remote, URLs and timestamps extracted; malformed entries skipped.
+- Tests: `tests/test_ats_sources.py` (14 mocked connector tests: Greenhouse 5, Lever 4, Ashby 5) and `tests/test_ats_pipeline.py` (11 mocked/temp-SQLite tests covering all-provider integration, company/provider failure isolation, registry failure isolation, duplicate board fetch prevention, common matcher/threshold 70, location eligibility, cross-source URL duplicate, repeated-run updates, dry-run read-only, dry-run before registry migration).
+
+Changed:
+- `engine/job_normalization.py`: supports `Greenhouse`, `Lever`, `Ashby` alongside `Youth4work`/`Remotive`; same fixed 14-field common shape; source-prefixed IDs `greenhouse_<job_id>`, `lever_<board_id>_<job_id>`, `ashby_<board_id>_<job_id>` with no prefix doubling; ATS salary/remote mapping; existing Youth4work/Remotive behavior preserved.
+- `engine/pipeline.py`: after existing sources, loads active registry companies and fetches each verified board once per run (case-insensitive `(provider, board_id)` dedupe, `skipped_duplicate_boards`), spaces company boards by `REQUEST_DELAY = 1.0s`, isolates per-company/provider/source exceptions with `source_errors` context (`Provider:Company (board)`), logs company/provider/board, tracks `company_fetches`; updates registry fetch status only in save mode; dry-run skips `initialize_database`, `save_job_with_status`, and `update_company_fetch_status`, uses read-only DB access and reports `would_insert`/`would_update`; `format_ingestion_summary` reports company boards and source errors; `fetched_by_source` keeps original keys and only adds ATS providers when attempted.
+- `tests/test_database.py`: +4 tests (now 7) for verified seed preservation, add/update/disable/list validation, fetch-status timestamps/error preservation, and read-only fallback/no-mutation.
+- `tests/test_job_normalization.py`: +2 tests (now 6) for ATS common-field normalization and non-doubling prefixed IDs.
+- `tests/test_pipeline.py`: existing 7 tests preserved with `database.list_companies`/`update_company_fetch_status` mocks so seeded ATS boards do not add unplanned network calls or dry-run writes.
+- `docs/PROJECT_STATUS.md`, `docs/TASKS.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/SESSION_HANDOFF.md`: updated with Task 04 registry design, endpoints, schema, actual test/live results, limitations, Git state and next task.
+
+Improved:
+- All ATS jobs now flow through the existing single pipeline: normalization -> existing location eligibility -> existing `engine/job_matcher.calculate_match_score(title, description, skills)` with threshold 70 -> existing duplicate detection -> `save_job_with_status`; no threshold or matcher scoring changes.
+- Failures on one company board, one provider or one source do not stop other boards/sources; ATS registry failure does not block Youth4work/Remotive.
+- Official URLs are preserved from provider payloads; no URLs or board IDs invented; no arbitrary company discovery/scraping.
+
+Files Created:
+- `sources/ashby.py`
+- `tests/test_ats_sources.py`
+- `tests/test_ats_pipeline.py`
+
+Files Modified:
+- `database/db.py`
+- `engine/job_normalization.py`
+- `engine/pipeline.py`
+- `sources/greenhouse.py`
+- `sources/lever.py`
+- `tests/test_database.py`
+- `tests/test_job_normalization.py`
+- `tests/test_pipeline.py`
+- `docs/PROJECT_STATUS.md`
+- `docs/TASKS.md`
+- `docs/ARCHITECTURE.md`
+- `docs/TESTING.md`
+- `docs/CHANGELOG.md`
+- `docs/SESSION_HANDOFF.md`
+
+Tests Executed:
+- Mocked suite: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v` -> `Ran 112 tests in 4.805s` - `OK` (exit code 0). Breakdown: 20 matcher + 20 HTTP client + 9 sources + 1 logging + 8 location + 6 normalization + 6 dedup + 7 database + 7 pipeline + 14 ATS sources + 11 ATS pipeline + 3 app. Net +31 vs Task 03's 81; no real network calls in tests.
+- Compile: `.\venv\Scripts\python.exe -m py_compile ...` (28 relevant app/database/engine/sources/test files) -> exit code 0.
+- Controlled live read-only ATS smoke (actual network calls, 2026-12-26): inline Python `pipeline.run_ingestion(dry_run=True)` with Youth4work/Remotive stubbed and DB write functions guarded; Groww/Greenhouse 8 + Meesho/Lever 63 + Supabase/Ashby 77 = 148 fetched and normalized; 146 location-rejected (77 ambiguous remote flagged review); 2 low-match rejected; duplicate 0; accepted 0; would insert/update 0/0; source errors none; real DB unchanged.
+- Database read-only verification before/after live smoke: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, 6 rows/scores/categories/statuses identical; real DB still has no `companies` table (migration not run).
+- Git verification: branch `main`; HEAD `0518cb3f2dae80f98f496ad111fd54f0f9577b78` ("task completed after 2.1", 2026-12-26T19:23:12+05:30), matching `origin/main` (`0 0`). Task 04 changes remain uncommitted (no commit/push performed); see `docs/SESSION_HANDOFF.md` for working-tree file list.
+
+Known Remaining Issues:
+- Live ATS smoke accepted 0 of 148 jobs (146 location-rejected, 77 ambiguous flagged review; 2 low-match below 70); 0-accepted live relevance/coverage issue continues from Task 03 and needs Product Manager-guided investigation. Threshold and location rules were not changed.
+- Live persistence/status-write/duplicate/update paths not exercised (accepted 0); verified only with mocked/temp-SQLite tests.
+- Real `database/jobs.db` remains on pre-Task-04 schema (no `companies` table); migration will occur on next normal save-mode startup. Normal live save run and `cleanup_jobs.py` not executed; require PM approval.
+- Only 3 manually verified boards are seeded; no automatic company discovery. Additional boards require official careers page + ATS board ID verification.
+- ATS `skills` are generally empty; ATS-specific department/team/workplace/timestamps are not persisted in the 14 common `jobs` columns. Lever pagination capped at 20 pages × 50 postings. Experience filtering still open; Task 05-08 not implemented.
+- Task 04 uncommitted; awaiting PM review before commit/push or further work.
+
 ## 2026-12-26 - Task 03 Documentation Synchronization
 
 Changed:

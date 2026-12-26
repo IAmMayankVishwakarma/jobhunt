@@ -3,11 +3,17 @@
 SOURCE_NAMES = {
     "youth4work": "Youth4work",
     "remotive": "Remotive",
+    "greenhouse": "Greenhouse",
+    "lever": "Lever",
+    "ashby": "Ashby",
 }
 
 SOURCE_PREFIXES = {
     "Youth4work": "youth4work",
     "Remotive": "remotive",
+    "Greenhouse": "greenhouse",
+    "Lever": "lever",
+    "Ashby": "ashby",
 }
 
 COMMON_JOB_FIELDS = (
@@ -85,11 +91,39 @@ def build_external_id(source_name, raw_id):
     return existing_prefix + raw_text
 
 
-def normalize_source_job(job, source):
-    """Normalize a Youth4work or Remotive job into the common format.
+def _ats_is_remote(job):
+    if "is_remote" in job and job.get("is_remote") is not None:
+        return _to_bool(job.get("is_remote"), default=False)
+    workplace = _text(
+        job.get("workplace_type") or job.get("workplaceType")
+    ).casefold()
+    if workplace:
+        return workplace in {"remote", "telecommute", "work from home"}
+    return False
 
-    Raises ``ValueError`` for malformed input or a missing source job ID.
-    The location text is preserved exactly as supplied by the source.
+
+def _ats_salary(job):
+    salary = job.get("salary")
+    if salary in (None, ""):
+        compensation = job.get("compensation")
+        if isinstance(compensation, dict):
+            salary = (
+                compensation.get("compensationTierSummary")
+                or compensation.get("scrapeableCompensationSalarySummary")
+                or compensation.get("summary")
+                or ""
+            )
+        elif compensation not in (None, ""):
+            salary = compensation
+    return salary
+
+
+def normalize_source_job(job, source):
+    """Normalize a source job into the common format.
+
+    Supports Youth4work, Remotive, Greenhouse, Lever and Ashby. Raises
+    ``ValueError`` for malformed input or a missing source job ID. The
+    location text is preserved exactly as supplied by the source.
     """
     if not isinstance(job, dict):
         raise ValueError(
@@ -131,8 +165,9 @@ def normalize_source_job(job, source):
             or job.get("type")
             or ""
         )
+        salary = job.get("salary")
         is_remote = _to_bool(job.get("is_remote"), default=False)
-    else:
+    elif source_name == "Remotive":
         company = job.get("company") or job.get("company_name")
         location = job.get("location")
         if location is None:
@@ -152,10 +187,39 @@ def normalize_source_job(job, source):
             or job.get("type")
             or ""
         )
-        is_remote = _to_bool(
-            job.get("is_remote"),
-            default=True,
+        salary = job.get("salary")
+        is_remote = _to_bool(job.get("is_remote"), default=True)
+    else:
+        company = (
+            job.get("company")
+            or job.get("company_name")
+            or ""
         )
+        location = job.get("location")
+        if location is None:
+            location = job.get("primary_location")
+        skills = job.get("skills")
+        if skills in (None, "", []):
+            skills = job.get("tags")
+        job_url = (
+            job.get("job_url")
+            or job.get("hosted_url")
+            or job.get("url")
+            or ""
+        )
+        experience_required = (
+            job.get("experience_required")
+            or job.get("experienceYears")
+            or ""
+        )
+        employment_type = (
+            job.get("employment_type")
+            or job.get("employmentType")
+            or job.get("type")
+            or ""
+        )
+        salary = _ats_salary(job)
+        is_remote = _ats_is_remote(job)
 
     return {
         "external_id": external_id,
@@ -168,7 +232,7 @@ def normalize_source_job(job, source):
         "source": source_name,
         "experience_required": _text(experience_required),
         "employment_type": _text(employment_type),
-        "salary": _text(job.get("salary")),
+        "salary": _text(salary),
         "salary_min": _to_float(job.get("salary_min")),
         "salary_max": _to_float(job.get("salary_max")),
         "is_remote": is_remote,

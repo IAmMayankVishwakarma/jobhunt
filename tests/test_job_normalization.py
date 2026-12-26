@@ -101,6 +101,87 @@ class JobNormalizationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_source_job({"id": 1}, "UnknownSource")
 
+    def test_ats_jobs_normalize_to_common_fields(self):
+        greenhouse_raw = {
+            "external_id": "101",
+            "title": "Laravel Developer",
+            "company": "Groww",
+            "location": "Pune, India",
+            "description": "<p>Build Laravel APIs</p>",
+            "department": "Engineering",
+            "employment_type": "Full-time",
+            "job_url": "https://job-boards.eu.greenhouse.io/groww/jobs/101",
+            "apply_url": "https://job-boards.eu.greenhouse.io/groww/jobs/101",
+            "is_remote": False,
+        }
+        job = normalize_source_job(greenhouse_raw, "Greenhouse")
+        self.assertEqual(tuple(job.keys()), COMMON_JOB_FIELDS)
+        self.assertEqual(job["external_id"], "greenhouse_101")
+        self.assertEqual(job["source"], "Greenhouse")
+        self.assertEqual(job["title"], "Laravel Developer")
+        self.assertEqual(job["company"], "Groww")
+        self.assertEqual(job["location"], "Pune, India")
+        self.assertEqual(job["description"], "<p>Build Laravel APIs</p>")
+        self.assertEqual(job["employment_type"], "Full-time")
+        self.assertEqual(
+            job["job_url"],
+            "https://job-boards.eu.greenhouse.io/groww/jobs/101",
+        )
+        self.assertFalse(job["is_remote"])
+
+        ashby_raw = {
+            "external_id": "supabase_ashby-1",
+            "title": "PHP Developer",
+            "company": "Supabase",
+            "location": "Remote, India; Pune, India",
+            "description": "Build APIs",
+            "employment_type": "FullTime",
+            "job_url": "https://jobs.ashbyhq.com/supabase/ashby-1",
+            "salary": "INR 10L - 20L",
+            "salary_min": 1000000,
+            "salary_max": 2000000,
+            "workplace_type": "Remote",
+            "is_remote": True,
+        }
+        ashby_job = normalize_source_job(ashby_raw, "Ashby")
+        self.assertEqual(tuple(ashby_job.keys()), COMMON_JOB_FIELDS)
+        self.assertEqual(ashby_job["external_id"], "ashby_supabase_ashby-1")
+        self.assertEqual(ashby_job["source"], "Ashby")
+        self.assertEqual(ashby_job["salary"], "INR 10L - 20L")
+        self.assertEqual(ashby_job["salary_min"], 1000000.0)
+        self.assertEqual(ashby_job["salary_max"], 2000000.0)
+        self.assertTrue(ashby_job["is_remote"])
+
+        lever_raw = {
+            "external_id": "meesho_job-1",
+            "title": "PHP Developer",
+            "company": "Meesho",
+            "location": "Pune; India",
+            "description": "Build APIs",
+            "employment_type": "Full-time",
+            "job_url": "https://jobs.lever.co/meesho/job-1",
+            "is_remote": False,
+        }
+        lever_job = normalize_source_job(lever_raw, "Lever")
+        self.assertEqual(lever_job["external_id"], "lever_meesho_job-1")
+        self.assertEqual(lever_job["source"], "Lever")
+        self.assertEqual(lever_job["company"], "Meesho")
+        self.assertFalse(lever_job["is_remote"])
+
+    def test_ats_external_ids_do_not_double_source_prefixes(self):
+        self.assertEqual(
+            build_external_id("Greenhouse", "greenhouse_101"),
+            "greenhouse_101",
+        )
+        self.assertEqual(
+            build_external_id("Lever", "lever_meesho_job-1"),
+            "lever_meesho_job-1",
+        )
+        self.assertEqual(
+            build_external_id("Ashby", "ashby_supabase_ashby-1"),
+            "ashby_supabase_ashby-1",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

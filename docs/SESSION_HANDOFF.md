@@ -1,94 +1,98 @@
 # SESSION HANDOFF
 
-Last Updated: 2026-12-26
+Last Updated: 2026-12-26 (Task 04)
 
 ## Current Objective
-Task 03: Unified Job Ingestion Pipeline - completed, committed and pushed.  
-Status: Documentation synchronization completed by this session (documentation-only edits; no code, database, tests or live checks were changed or run). Awaiting Product Manager review before any further implementation.
+Task 04: Company Career Pages + ATS Integrations (Greenhouse, Lever, Ashby) - implemented, tested and live-smoke verified locally. **Status: UNCOMMITTED; awaiting Product Manager review before any commit/push or further work.**
 
-Next development task (not started): Task 04 - Company careers pages and ATS integrations (Greenhouse, Lever, Ashby).
+Next development task after PM approval: Task 05 - Indeed, Naukri and Hirect integration feasibility and supported connectors (not started).
 
-## Git Status (actual, verified locally on 2026-12-26 at the start of documentation synchronization)
-Branch: `main`  
-Latest local commit: `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183` ("task completed", authored `2026-12-26T15:59:46+05:30`)  
-Latest `origin/main` commit: `git ls-remote origin refs/heads/main` returned `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183 refs/heads/main`  
-Tracking: `git rev-list --left-right --count origin/main...HEAD` returned `0 0`, so Task 03 is committed and pushed and local `main` matches `origin/main`.  
-Working tree before this documentation synchronization: clean (`git status --short --branch --untracked-files=all` showed only `## main...origin/main`).  
-Working tree after this documentation synchronization: only these five documentation files are modified and uncommitted (no code, test, database or log files changed):
-- `docs/PROJECT_STATUS.md`
-- `docs/SESSION_HANDOFF.md`
-- `docs/TASKS.md`
-- `docs/CHANGELOG.md`
-- `docs/TESTING.md`
+## Git Status (actual, verified 2026-12-26)
 
-No commit and no push were performed in this documentation synchronization.
+- Branch: `main`
+- Latest commit (HEAD): `0518cb3f2dae80f98f496ad111fd54f0f9577b78` ("task completed after 2.1", authored 2026-12-26T19:23:12+05:30)
+- Tracking: `git rev-list --left-right --count origin/main...HEAD` returned `0 0` (HEAD matches `origin/main`)
+- Task 04 changes are **not committed and not pushed**. No commit or push was performed.
+- Working tree at end of Task 04 (`git status --short --untracked-files=all`):
+  - Modified: `database/db.py`, `engine/job_normalization.py`, `engine/pipeline.py`, `sources/greenhouse.py`, `sources/lever.py`, `tests/test_database.py`, `tests/test_job_normalization.py`, `tests/test_pipeline.py`, `docs/PROJECT_STATUS.md`, `docs/TASKS.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/CHANGELOG.md`, `docs/SESSION_HANDOFF.md`
+  - New/untracked: `sources/ashby.py`, `tests/test_ats_sources.py`, `tests/test_ats_pipeline.py`
+- Note: `sources/greenhouse.py` and `sources/lever.py` existed as empty tracked files before Task 04 and were implemented rather than created. Git printed LF->CRLF normalization warnings for modified text files; no line-ending changes were made deliberately.
 
-## Prior Completed Work (committed history)
-- Task 01: matcher argument fixes, alias normalization, role exclusions, threshold 70, 20 matcher tests, DB backup/recalculation.
-- Task 02 (commit `20bd097`): shared HTTP helper with bounded retry/backoff, source migration to helper, centralized rotating logging, 43 mocked tests.
-- Task 02.1 (commit `7c67026`): Retry-After above `max_backoff` defers/aborts with `HTTPError`; 50 mocked tests; controlled read-only smoke test; stale Git docs corrected.
-- Task 03 (commit `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`, "task completed"): unified ingestion pipeline, normalization, location validation, single common matcher, deduplication, insert/update DB reporting, safe dry-run, 81 mocked tests passing, and one controlled live dry-run.
+## Completed in Task 04 (uncommitted, awaiting Product Manager review)
 
-## Completed in Task 03 (committed and pushed in 06800c34)
-1. Added `engine/pipeline.py`: unified ingestion orchestrator. Calls both `youth4work.fetch_jobs()` and `remotive.fetch_jobs()` independently (one exception is recorded in `source_errors`, the other source continues), normalizes, validates location, applies `engine/job_matcher.py` only, checks duplicates, saves via `database.save_job_with_status`, reports counts, supports `dry_run=True`.
-2. Added `engine/job_normalization.py`: maps both sources into 14 common DB-compatible fields (`external_id, title, company, location, description, skills, job_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote`); source-prefixed IDs (`youth4work_<id>`, `remotive_<id>`); maps Remotive `company_name`, `candidate_required_location`, `tags`, `job_type`, `salary`, `url`; preserves exact location text.
-3. Added `engine/location_eligibility.py`: on-site/hybrid eligible only for Nagpur/Pune/Hyderabad; remote eligible only when location explicitly mentions India; missing/blank rejected; ambiguous remote locations (Worldwide, Anywhere, APAC, etc.) rejected and flagged `review_required`; phrase boundary matching so "Indianapolis"/"Puneet" do not match.
-4. Added `engine/deduplication.py`: canonical normalized URL (lowercase scheme/host, strip `www.`, default ports, fragments, tracking params, trailing slash, sort query) or exact normalized company+title+location triple only when all three are non-empty; never title-only; same existing external ID = update; duplicate in same run = skip.
-5. Updated `sources/remotive.py`: preserves endpoint, params, headers, timeout, retry/backoff, malformed response handling and per-term isolation; returns raw unique candidates; removed separate Remotive scoring and old location filtering so pipeline's single matcher/location rule govern ingestion.
-6. Updated `database/db.py`: added `save_job_with_status(job)` returning `inserted`/`updated`/`skipped` and read-only `fetch_existing_jobs()` using SQLite URI `mode=ro` (returns [] without creating missing DB); kept `save_job()` boolean API unchanged; preserves existing status/created_at; no schema migration required.
-7. Updated `app.py`: uses unified pipeline for both sources; `--dry-run` skips DB initialization and writes, prints summary; unknown args exit 2; prints accepted job details and ingestion summary.
-8. Added 31 mocked tests: location 8, normalization 4, dedup 6, database 3, pipeline 7, app 3. Updated Remotive source tests (count stays 9 total source tests).
-9. Executed live read-only dry-run `app.py --dry-run` once (exit 0, no DB writes): fetched Youth4work 14 + Remotive 11 = 25 normalized; location rejected 11 (7 ambiguous review); low-match rejected 14; duplicate 0; accepted 0; saved 0; updated 0; source errors none.
-10. Updated `docs/PROJECT_STATUS.md`, `docs/TASKS.md`, `docs/TESTING.md`, `docs/CHANGELOG.md`, `docs/SESSION_HANDOFF.md` with Task 03 details and actual command outputs. The work was subsequently committed and pushed as `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`.
+1. **Company registry in `database/db.py`**:
+   - Migration-safe `companies` table: `id, name, careers_url, provider, board_id, active, last_checked_at, last_success_at, last_error, verification_url, verification_evidence, verified_at, created_at, updated_at`, `UNIQUE(provider, board_id)` and unique index `idx_companies_provider_board_id`.
+   - Existing `jobs` table/rows/statuses and `fetch_existing_jobs`, `save_job_with_status`, `save_job` preserved. No deletion/reset logic.
+   - `initialize_database()` creates tables/columns if missing, adds missing columns to a partial `companies` table via `PRAGMA table_info`, and inserts verified seeds with `INSERT OR IGNORE` so re-initialization preserves existing/disabled state.
+   - Functions: `add_company`, `update_company`, `disable_company` (sets active=0, keeps row), `list_companies(active_only=False, read_only=False)`, `update_company_fetch_status(company_id, *, success, error=None, checked_at=None)`.
+   - Failures set `last_checked_at` + `last_error` and keep prior `last_success_at`; success sets `last_checked_at` and `last_success_at` and clears `last_error`.
+   - `list_companies(active_only=True, read_only=True)` returns in-memory verified seeds when the DB/table is absent, allowing dry-run before migration without creating/writing SQLite. If table exists, its rows are authoritative.
+   - Real `database/jobs.db` still has the old schema (no `companies` table) because the migration has not been run on it.
 
-## Documentation Synchronization (this session, uncommitted)
-- Verified actual Git state before editing: branch `main`, latest local commit `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`, matching `origin/main` (`0 0`), clean working tree.
-- Corrected docs so Task 03 is described as committed and pushed, not uncommitted.
-- Replaced old latest-commit references with `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`.
-- Synchronized current objective and recorded the Task 04-08 roadmap.
-- Recorded the known issue: Task 03 live dry-run fetched 25 jobs but accepted 0; actual job relevance and source coverage need further investigation.
-- Preserved actual Task 03 test results and live dry-run observations; did not add test/live claims or re-run tests/live checks.
-- No Python code, database files, `cleanup_jobs.py`, commits or pushes touched/performed.
+2. **Verified seeded companies (evidence stored in DB seeds; 2026-12-26)**:
+   | Company | Provider | Board ID | Official careers URL | Verification evidence |
+   |---|---|---|---|---|
+   | Groww | greenhouse | `groww` | `https://groww.in/careers` | Official careers page linked to `https://job-boards.eu.greenhouse.io/groww`; public API returned HTTP 200 with 8 jobs. |
+   | Meesho | lever | `meesho` | `https://www.meesho.io/jobs` | Official jobs page script referenced `https://api.lever.co/v0/postings/meesho`; public endpoint returned HTTP 200 with 63 postings. |
+   | Supabase | ashby | `supabase` | `https://supabase.com/careers` | Official careers page linked to `https://jobs.ashbyhq.com/supabase/<job-uuid>`; public API with `includeCompensation=true` returned HTTP 200 with 77 jobs. |
+   - Only verified boards were seeded. No board IDs invented, no automatic company discovery or arbitrary scraping.
 
-## Next Roadmap (recorded in docs; not started)
-- **Task 04:** Company careers pages and ATS integrations (Greenhouse, Lever, Ashby).
-- **Task 05:** Indeed, Naukri and Hirect integration feasibility and supported connectors.
-- **Task 06:** Dashboard.
-- **Task 07:** Resume/profile and application tracking.
-- **Task 08:** Assisted application automation with user approval before final submission.
+3. **Connectors (all use shared `sources/http_client.py` `request_json`, timeout 30s, JSON headers/User-Agent, safe malformed handling, provider/company/board logging)**:
+   - `sources/greenhouse.py`: `https://boards-api.greenhouse.io/v1/boards/{board_id}/jobs?content=true`; published public jobs only; HTML-unescaped description; ID/title/company/location/departments/employment type/URLs (`absolute_url`, apply fallback)/updated/published timestamps/remote inference; raw ID `<job_id>`.
+   - `sources/lever.py`: `https://api.lever.co/v0/postings/{board_id}` with `mode=json&limit=50&skip=N`; max 20 pages, 1.0s delay between pages, stops on empty/short/duplicate page; excludes internal/draft/closed/confidential; extracts categories/team/department, locations from `categories.location` + `allLocations`, commitment, workplace type, hosted/apply URLs, salary range text/min/max, `createdAt`; raw ID `<board_id>_<job_id>`.
+   - `sources/ashby.py`: `https://api.ashbyhq.com/posting-api/job-board/{board_id}?includeCompensation=true` (public posting API, not authenticated `jobPosting.list`); filters `isListed:false` and non-public flags/states; combines primary + `secondaryLocations`; compensation summary/`summaryComponents` salary min/max; department/team/employment type/workplace/remote; job/apply URLs; published/updated timestamps; raw ID `<board_id>_<job_id>`.
 
-## Last Recorded Commands and Actual Results (Task 03 verification; not re-run in documentation sync)
+4. **Normalization (`engine/job_normalization.py`)**:
+   - Supports `Youth4work`, `Remotive`, `Greenhouse`, `Lever`, `Ashby` while preserving exact 14-field order: `external_id, title, company, location, description, skills, job_url, source, experience_required, employment_type, salary, salary_min, salary_max, is_remote`.
+   - Stable source-prefixed IDs: `greenhouse_<job_id>`, `lever_<board_id>_<job_id>`, `ashby_<board_id>_<job_id>` (prefix not doubled).
+   - Exact location text preserved; ATS `is_remote` defaults false unless provider indicates remote; ATS salary text falls back to compensation summary; existing Youth4work/Remotive behavior unchanged.
 
-Mocked full suite (Task 03):
+5. **Pipeline (`engine/pipeline.py`)**:
+   - After Youth4work/Remotive, reads active registry companies (`list_companies(active_only=True, read_only=True)`), fetches each board once per run (case-insensitive `(provider, board_id)` dedupe; increments `skipped_duplicate_boards`; `REQUEST_DELAY = 1.0` between company boards).
+   - Per-company/provider/source try/except isolation; errors recorded in `source_errors` with context key `Provider:Company (board)` and detail `Type: message`; `company_fetches` records company/provider/board/fetched/status/error. Other boards/sources continue.
+   - Save mode updates company fetch status (`last_checked_at`, `last_success_at`, `last_error`) only when not dry-run; status-update failure is logged and does not stop ingestion.
+   - Dry-run never calls `initialize_database`, `save_job_with_status`, or `update_company_fetch_status`; uses read-only DB access; reports `would_insert`/`would_update` and `accepted_jobs` with `planned_action` `insert`/`update`.
+   - Every accepted job still goes through existing location eligibility, single `engine/job_matcher.calculate_match_score(title, description, skills)` with threshold `MINIMUM_MATCH_SCORE = 70`, existing `DuplicateTracker`, and `save_job_with_status` in save mode. Official URLs are preserved; nothing invented.
+   - `format_ingestion_summary` reports per-source counts (existing keys preserved; ATS provider keys added only when attempted), Company boards lines, rejection/duplicate counts, planned actions and source errors.
+
+6. **Tests**:
+   - `tests/test_ats_sources.py` (14): Greenhouse success/empty/malformed/error, Lever pagination/empty/public filter/error, Ashby success/empty/malformed/public filter/error.
+   - `tests/test_ats_pipeline.py` (11): all-provider integration, company failure isolation, ATS failure isolation from Youth4work/Remotive, registry failure isolation, duplicate board fetch prevention, common matcher/threshold 70, location eligibility on ATS, cross-source duplicate with Remotive, repeated-run update preserving status, dry-run no-write, dry-run before registry migration.
+   - `tests/test_database.py` +4 (now 7): seed preservation/re-init, add/update/disable/list validation, fetch-status timestamps/errors, read-only fallback/no-mutation.
+   - `tests/test_job_normalization.py` +2 (now 6): ATS normalization, prefixed ID non-doubling.
+   - `tests/test_pipeline.py`: existing 7 tests preserved; 4 helper guards/mocks added for `database.list_companies` and `update_company_fetch_status`.
+   - Full suite: **112 mocked tests pass** (`Ran 112 tests in 4.805s`, `OK`, exit 0); compile check (28 files) exit 0.
+
+7. **Live smoke and DB integrity (2026-12-26)**:
+   - Controlled read-only harness ran `pipeline.run_ingestion(dry_run=True)` with `youth4work.fetch_jobs`/`remotive.fetch_jobs` stubbed to `[]` and `initialize_database`/`save_job_with_status`/`update_company_fetch_status` patched to raise if called.
+   - Actual network results: Groww/greenhouse 8, Meesho/lever 63, Supabase/ashby 77 -> 148 fetched and normalized (0 invalid); 146 location-rejected (77 ambiguous remote flagged for review); 2 low-match rejected; duplicate 0; accepted 0; would insert/update 0/0; source errors none; all 3 company fetches `ok`.
+   - Real DB unchanged: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4`, same 6 rows (`youth4work_...`, score 0 / Not Relevant / discovered). No migration, no writes.
+   - Because accepted = 0, live insert/update/dedup/registry-write paths were not exercised; they are verified by mocked/temp-SQLite tests only.
+
+## Last Recorded Commands and Actual Results
+
+Mocked suite:
 ```powershell
 .\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```
 ```text
-Ran 81 tests in 0.682s
+Ran 112 tests in 4.805s
 OK
 ```
-Exit code: 0. Breakdown: 20 matcher + 20 HTTP client + 9 source reliability + 1 logging + 8 location + 4 normalization + 6 dedup + 3 database + 7 pipeline + 3 app.
+Exit 0. Breakdown: 20 matcher + 20 HTTP client + 9 sources + 1 logging + 8 location + 6 normalization + 6 deduplication + 7 database + 7 pipeline + 14 ATS sources + 11 ATS pipeline + 3 app = 112.
 
-Compile check (Task 03):
+Compile check:
 ```powershell
-.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py database\db.py engine\job_matcher.py engine\location_eligibility.py engine\job_normalization.py engine\deduplication.py engine\pipeline.py sources\http_client.py sources\youth4work.py sources\remotive.py tests\test_http_client.py tests\test_sources.py tests\test_logging_config.py tests\test_job_matcher.py tests\test_location_eligibility.py tests\test_job_normalization.py tests\test_deduplication.py tests\test_database.py tests\test_pipeline.py tests\test_app.py
+.\venv\Scripts\python.exe -m py_compile app.py cleanup_jobs.py config.py logging_config.py database\db.py engine\job_matcher.py engine\location_eligibility.py engine\job_normalization.py engine\deduplication.py engine\pipeline.py sources\http_client.py sources\youth4work.py sources\remotive.py sources\greenhouse.py sources\lever.py sources\ashby.py tests\test_http_client.py tests\test_sources.py tests\test_ats_sources.py tests\test_logging_config.py tests\test_job_matcher.py tests\test_location_eligibility.py tests\test_job_normalization.py tests\test_deduplication.py tests\test_database.py tests\test_pipeline.py tests\test_ats_pipeline.py tests\test_app.py
 ```
-Exit code: 0.
+Exit code 0.
 
-Controlled live dry-run (Task 03, actual APIs, read-only, no DB writes):
-```powershell
-.\venv\Scripts\python.exe app.py --dry-run
-```
-Exit code: 0
+Live smoke summary (actual ATS calls, dry run):
 ```text
-INGESTION SUMMARY
-Mode: DRY RUN (no database writes)
-Fetched jobs per source:
-  - Youth4work: 14
-  - Remotive: 11
-Normalized jobs: 25
-Location rejected: 11 (ambiguous remote for review: 7)
-Low-match rejected: 14
+Fetched by source: Youth4work 0 (stubbed), Remotive 0 (stubbed), Greenhouse 8, Lever 63, Ashby 77
+Normalized jobs: 148
+Location rejected: 146 (ambiguous remote for review: 77)
+Low-match rejected: 2
 Duplicate candidates: 0
 Accepted candidates: 0
 New jobs saved: 0
@@ -97,47 +101,35 @@ Would insert: 0
 Would update: 0
 Database writes: none (dry run)
 Source errors: none
+Company boards: Groww (greenhouse:groww) 8 ok; Meesho (lever:meesho) 63 ok; Supabase (ashby:supabase) 77 ok
 ```
 
-Live observations (Task 03):
-- Known issue: live dry-run fetched 25 jobs but accepted 0; actual job relevance and source coverage need further investigation.
-- Youth4work: 14 unique jobs collected (3 cities x 9 queries; search_errors=0, detail_errors=0, location_mismatches=0); all 14 scored 0 under the common matcher and were rejected as low-match.
-- Remotive: 11 unique raw jobs across 5 terms; all 11 location-rejected: 6 `Worldwide` plus 1 broad multi-region list flagged ambiguous review (7 total); 4 non-India (`USA` / USA/Canada timezones). No India-eligible Remotive listing appeared.
-- No job was accepted, so live save/update/duplicate paths were not exercised; covered only by mocked/temp-DB tests.
+Git verification: branch `main`; HEAD `0518cb3f2dae80f98f496ad111fd54f0f9577b78`; `git rev-list --left-right --count origin/main...HEAD` -> `0 0`; working tree has the Task 04 modified/new files listed above, uncommitted.
 
-Database read-only verification before and after Task 03 live dry-run:
-- `database/jobs.db`: size 40960, mtime_ns 1798274898368450200, SHA-256 `1dcfea3bf05feb0aba2513e17b390220b83bd37d85727b25b45e7085cf286ef4` (identical before/after)
-- 6 rows; scores/categories/statuses unchanged: `[(1, 0, 'Not Relevant', 'discovered'), ..., (6, 0, 'Not Relevant', 'discovered')]`
-- No DB writes; `initialize_database` and `save_job_with_status` not called by dry-run (verified by tests and code); `cleanup_jobs.py` not run; normal `app.py` save run not executed.
-
-Git verification commands (documentation sync):
-```powershell
-git branch --show-current
-git log -1 --format="%H%n%s%n%ad" --date=iso-strict
-git ls-remote origin refs/heads/main
-git rev-list --left-right --count origin/main...HEAD
-git status --short --branch --untracked-files=all
-```
-Actual results: branch `main`; latest commit `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183` ("task completed", `2026-12-26T15:59:46+05:30`); `origin/main` returns same hash; tracking `0 0`; working tree clean before documentation edits, then only the five docs modified.
+## Prior Completed Work (committed history)
+- Task 01: matcher argument fixes, alias normalization, role exclusions, threshold 70, 20 matcher tests, DB backup/recalculation.
+- Task 02 (commit `20bd097`): shared HTTP helper with bounded retry/backoff, source migration to helper, centralized rotating logging, 43 mocked tests.
+- Task 02.1 (commit `7c67026`): Retry-After above `max_backoff` defers/aborts with `HTTPError`; 50 mocked tests; controlled read-only smoke test; stale Git docs corrected.
+- Task 03 (commit `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`, "task completed"; latest commit `0518cb3f...` is the subsequent docs sync): unified ingestion pipeline, normalization, location validation, single common matcher, deduplication, insert/update DB reporting, safe dry-run, 81 mocked tests passing, one controlled live dry-run (25 fetched, accepted 0), DB unchanged.
 
 ## Current Problem / Remaining Risks
-- Known issue: Task 03 live dry-run fetched 25 jobs but accepted 0; actual job relevance and source coverage need further investigation. Youth4work 14 were all low-match score 0; Remotive 11 were all location-rejected (7 ambiguous/review including 6 Worldwide; 4 non-India). No live accepted job was observed, so live insert/update/dedup paths were not exercised end-to-end.
-- Normal live save run against real SQLite has not been executed; requires PM approval. `cleanup_jobs.py` has not been run.
-- Remotive live dry-run returned no India-eligible listing; real India-eligible supply/query coverage remains unknown. Remotive now returns all raw candidates for pipeline filtering, so source-level `calculate_score`/`location_eligible` were removed.
-- Dedup conservative triple (normalized company+title+location) could group distinct listings sharing all three values; URL normalization is primary. No schema migration was needed/performed.
-- Experience filtering still open. Dashboard and all Task 04-08 roadmap items are not implemented/verified.
-- Existing 6 jobs remain all score 0 / Not Relevant / discovered.
+- **Known live relevance/coverage issue:** Task 04 live ATS smoke fetched 148 jobs and accepted 0 (146 location-rejected with 77 flagged for review; 2 low-match below 70). Task 03 accepted 0 of 25. Current location rules (Nagpur/Pune/Hyderabad on-site or explicit India remote) and strict matcher/threshold 70 yield no accepted jobs from these sources so far. Needs Product Manager-guided investigation; threshold/location rules were intentionally not changed in Task 04.
+- Live Task 04 smoke did not exercise save/update/registry-timestamp paths because accepted 0. Mocked/temp-SQLite tests cover them.
+- Real DB remains on pre-Task-04 schema (no `companies` table); next normal save run will run migration. No normal `app.py` save run and no `cleanup_jobs.py` executed.
+- ATS raw `skills` are generally empty; ATS-specific fields (department/team/workplace/timestamps) are not persisted in the 14 common fields. Lever pagination capped at 20 pages × 50. Only 3 verified boards seeded; no discovery automation.
+- Experience filtering (P1) remains open. Dashboard, Indeed/Naukri/Hirect, resume/profile and assisted automation are not implemented.
+- Task 04 changes uncommitted; line-ending warnings existed in Git output but no functional issue observed.
+- Existing 6 DB jobs remain all score 0 / Not Relevant / discovered.
 
 ## Next Exact Step
-Wait for Product Manager review/approval of this documentation synchronization and future work. Do not start Task 04 or any implementation task without instructions. No commit/push of these documentation changes has been performed; commit/push only if explicitly instructed.
+Wait for Product Manager review of Task 04 and approval to commit/push. **Do not commit or push without explicit approval. Do not start Task 05 or normal save-mode execution until instructed.** If PM requests fixes, address them before any commit. Task 04 is otherwise ready for review using the files and results listed above.
 
 ## Do Not Repeat
-- Do not describe Task 03 as uncommitted; it is committed and pushed at `06800c34ad9b1502d2b0f3a1dbe1fd36f26d5183`.
-- Do not commit or push these documentation synchronization changes without explicit Product Manager approval.
-- Do not run `cleanup_jobs.py`, delete/reset the database, or run normal `app.py` save mode against real SQLite without approval. `app.py --dry-run` is read-only and safe.
+- Do not commit or push Task 04 changes or docs without explicit Product Manager approval.
+- Do not run normal live save mode against real SQLite, do not run `cleanup_jobs.py`, and do not delete/reset the database or registry records without approval. `--dry-run` is read-only and safe; a save-mode run will migrate `database/jobs.db` by creating `companies`/seeding rows.
 - Do not make live API calls inside automated tests; keep tests mocked.
-- Do not claim additional tests or live verification for the documentation-only synchronization.
-- Do not modify matcher scoring, threshold, or source endpoints/retry policies unless explicitly assigned.
-- Do not assume "Worldwide" or missing location is India-eligible; ambiguous remote locations must stay rejected/flagged for review.
-- Do not start dashboard, ATS integrations, Indeed/Naukri/Hirect, resume/profile, or assisted automation without assigned task instructions.
+- Do not alter matcher scoring/threshold 70, location eligibility rules, shared HTTP retry policy or existing source endpoints unless explicitly assigned.
+- Do not invent board IDs/verification evidence or auto-discover companies; only verified official careers page + ATS board pairs may be seeded/added.
+- Do not treat "Worldwide", missing locations or ambiguous remote locations as India-eligible; they must remain rejected/flagged for review.
+- Do not start dashboard, Indeed/Naukri/Hirect, resume/profile or assisted auto-apply without assigned task instructions.
 - Do not commit `database/jobs.db`, `database/backups/`, `logs/`, `venv/`, or `__pycache__/`.
